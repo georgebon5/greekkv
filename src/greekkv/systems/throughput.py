@@ -27,6 +27,7 @@ project.
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
@@ -82,3 +83,85 @@ class Backend(Protocol):
         tag so the caller can propagate it into the output JSONL.
         """
         ...
+
+
+def run_sweep(
+    backend: Backend,
+    scheme: str,
+    n_ctx: int,
+    concurrencies: list[int],
+    decode_tokens: int = 64,
+    requests_per_cell: int = 32,
+) -> list[SweepCell]:
+    """Walk ``concurrencies`` and produce one :class:`SweepCell` per batch size.
+
+    The wall-time estimate uses Little's law: in steady state,
+    ``throughput = concurrency / avg_request_latency``. Each cell
+    averages ``requests_per_cell`` back-to-back calls so a noisy
+    backend does not dominate a single slow request.
+
+    Parameters
+    ----------
+    backend
+        Any object with a ``serve(request, scheme, concurrency)``
+        method and a ``name`` attribute (see :class:`Backend`).
+    scheme
+        Cache scheme name — passed straight through to the backend.
+    n_ctx
+        Prompt length per request. Used both for the lookup key on
+        :class:`MockBackend` and for the prefill portion of the
+        latency.
+    concurrencies
+        Batch sizes to sweep. Must be strictly positive.
+    decode_tokens
+        Tokens generated per request. 64 matches the T23 default.
+    requests_per_cell
+        Number of requests to average per cell.
+    """
+    if not concurrencies:
+        raise ValueError("concurrencies must be non-empty")
+    if any(c <= 0 for c in concurrencies):
+        raise ValueError(f"concurrencies must be positive, got {concurrencies}")
+    if requests_per_cell <= 0:
+        raise ValueError(f"requests_per_cell must be positive, got {requests_per_cell}")
+
+    out: list[SweepCell] = []
+    for conc in concurrencies:
+        ttfts: list[float] = []
+        decode_rates: list[float] = []
+        totals: list[float] = []
+        source_tag: Source = "estimated"
+        t0 = time.perf_counter()
+        for i in range(requests_per_cell):
+            req = Request(prompt_tokens=n_ctx, decode_tokens=decode_tokens, request_id=i)
+            res = backend.serve(req, scheme=scheme, concurrency=conc)
+            ttfts.append(res.ttft_ms)
+            decode_rates.append(res.decode_ms_per_token)
+            totals.append(res.total_ms)
+            source_tag = res.source
+        wall_s = time.perf_counter() - t0
+
+        avg_ttft = sum(ttfts) / len(ttfts)
+        avg_decode = sum(decode_rates) / len(decode_rates)
+        avg_total_ms = sum(totals) / len(totals)
+        # Little's law: throughput = concurrency × tokens_per_req / avg_latency.
+        # Uses request latency (prefill + all decode), in seconds.
+        throughput = (
+            0.0 if avg_total_ms <= 0 else conc * decode_tokens * 1000.0 / avg_total_ms
+        )
+
+        out.append(
+            SweepCell(
+                scheme=scheme,
+                concurrency=conc,
+                n_ctx=n_ctx,
+                requests=requests_per_cell,
+                avg_ttft_ms=avg_ttft,
+                avg_decode_ms_per_token=avg_decode,
+                throughput_tokens_per_s=throughput,
+                wall_time_s=wall_s,
+                source=source_tag,
+                extras={"decode_tokens": decode_tokens, "backend": backend.name},
+            )
+        )
+    return out
