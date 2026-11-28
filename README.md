@@ -82,7 +82,12 @@ Everything under `results/` is already committed, so `make reproduce` never call
 
 ```bash
 greekkv-capacity --model Qwen/Qwen2.5-0.5B --vram-gb 16 --n-ctx 1024 --all
+
+# Pick a real GPU to see $/user/month:
+greekkv-capacity --model Qwen/Qwen2.5-0.5B --gpu aws.g6.xlarge --n-ctx 1024 --all
 ```
+
+Flipping `fp16 → int8-kivi` halves the cost per user on every GPU on the registry (~47%, Qwen2.5-0.5B, n_ctx=1024). See [`docs/pricing.md`](docs/pricing.md) for the full table + honesty contract.
 
 Rows tagged `measured` come from the T17 / T23 JSONL; `estimated` rows have no corresponding measurement row and blank the PPL / ms columns. See [`docs/capacity.md`](docs/capacity.md) for the arithmetic, scheme breakdown, and honesty contract, and [`planner/README.md`](planner/README.md) for the web app's build + deploy story.
 
