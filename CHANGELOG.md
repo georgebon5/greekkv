@@ -15,6 +15,18 @@ discussion path stays one click away.
   the pure-Python `markdown-pdf` package). `make report-pdf`
   regenerates it; `.github/workflows/release.yml` attaches both files
   when they exist.
+- **Outreach drafts** (#34): `docs/outreach/` with a 6-line email
+  template (two variants), a LinkedIn long-form post, a Show HN
+  draft, a 5-tweet X thread, and a ~1500-word blog post. Explicit
+  no-auto-send statement + per-recipient tailoring checklist.
+- **Throughput harness** (#27, scaffolded): `greekkv.systems.throughput`
+  with `Request` / `BackendResult` / `SweepCell` dataclasses +
+  `run_sweep()` using Little's law. Two backends: `MockBackend`
+  (driven by committed T23 JSONL, `source="estimated"`) and
+  `VLLMBackend` (scaffolded, raises on CPU, `source="measured"` when
+  wired up on T4). CLI at `experiments/throughput_sweep.py`; 13 unit
+  tests; 12-row mock dataset at
+  `results/throughput/qwen2_5_0_5b_mock.jsonl`.
 
 Tracking M4 Kaggle T4 re-run (Krikri / Meltemi quality cells),
 `triton_fused` kernel timings, and the follow-ups listed in

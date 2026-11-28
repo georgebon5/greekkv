@@ -89,6 +89,11 @@ Three single-query decode-attention implementations across `N_ctx` on synthetic 
 
 _`triton_fused` is skipped on this run — CUDA + Triton unavailable on the free-tier host. The M4 Kaggle T4 re-run will fill that row._
 
+## M4 — Throughput sweep (T27, OPTIONAL)
+
+Issue #27 is tagged **OPTIONAL** because the real measurement needs a vLLM-on-CUDA serving stack. The v0.1.0 cycle ran entirely on a free-tier CPU host, so the committed throughput rows under `results/throughput/qwen2_5_0_5b_mock.jsonl` are all tagged `source="estimated"` — they come from the T23 profile JSONL plus a one-parameter contention curve, not from a serving run. The harness, CLI, schema, and tests ship in v0.1.0; the `source="measured"` rows land with the M4 Kaggle T4 re-run. Capacity numbers in M5 come from the memory model and measured per-request latency, never from fabricated throughput. See [`docs/throughput.md`](throughput.md) for the harness design and the estimated ordering (int8-kivi ≈ int4-kivi > fp16 at every concurrency).
+
+
 ## Where to go next
 
 - `docs/fertility.md`, `docs/kv_cost.md`, `docs/kv_outliers.md`, `docs/perplexity.md`, `docs/benchmarks.md`, `docs/needle_haystack.md`, `docs/kernel_bench.md` carry the full reading of each experiment.
