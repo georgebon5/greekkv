@@ -127,7 +127,9 @@ class VLLMBackend:
             "docs/throughput.md for the exact contract it must satisfy."
         )
 
-    def serve(self, request: Request, scheme: str, concurrency: int) -> BackendResult:  # pragma: no cover
+    def serve(
+        self, request: Request, scheme: str, concurrency: int
+    ) -> BackendResult:  # pragma: no cover
         raise NotImplementedError
 
     def tag(self) -> Source:  # pragma: no cover

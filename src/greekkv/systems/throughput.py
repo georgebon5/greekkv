@@ -146,9 +146,7 @@ def run_sweep(
         avg_total_ms = sum(totals) / len(totals)
         # Little's law: throughput = concurrency × tokens_per_req / avg_latency.
         # Uses request latency (prefill + all decode), in seconds.
-        throughput = (
-            0.0 if avg_total_ms <= 0 else conc * decode_tokens * 1000.0 / avg_total_ms
-        )
+        throughput = 0.0 if avg_total_ms <= 0 else conc * decode_tokens * 1000.0 / avg_total_ms
 
         out.append(
             SweepCell(
