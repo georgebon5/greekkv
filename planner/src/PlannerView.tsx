@@ -1,10 +1,16 @@
-// The original T29 planner UI, extracted so T30 can swap it out for the
-// dashboard view via the tab switcher in App.tsx. Nothing about this
-// component's behaviour changed — only its position in the tree.
+// The planner tab — live capacity table + memory breakdown.
+// T35 adds an optional GPU price selector that fills a $/user/month
+// column. When no GPU is picked the pricing column shows "—" and
+// the numbers behave exactly as they did before.
 
 import { useMemo, useState } from "react";
 
-import { capacityGrid, type CapacityRow } from "./capacity";
+import { capacityGrid, type CapacityRow, type Scheme } from "./capacity";
+import {
+  DEFAULT_UTILISATION,
+  GPU_PRICES,
+  monthlyCostUsd,
+} from "./economics";
 import { formatBytes, formatInt, formatNumber } from "./format";
 import { MemoryBreakdown } from "./MemoryBreakdown";
 import { type Dataset, pickMeasurement } from "./measurements";
@@ -16,6 +22,7 @@ const DEFAULT_VRAM_GB = 16;
 const DEFAULT_GPU_COUNT = 1;
 const DEFAULT_N_CTX = 1024;
 const DEFAULT_OVERHEAD_MB = 650;
+const NO_GPU = "" as const;
 
 export function PlannerView({ dataset }: { dataset: Dataset | null }) {
   const [modelId, setModelId] = useState(DEFAULT_MODEL);
@@ -23,12 +30,18 @@ export function PlannerView({ dataset }: { dataset: Dataset | null }) {
   const [gpuCount, setGpuCount] = useState(DEFAULT_GPU_COUNT);
   const [nCtx, setNCtx] = useState(DEFAULT_N_CTX);
   const [overheadMb, setOverheadMb] = useState(DEFAULT_OVERHEAD_MB);
+  const [gpuId, setGpuId] = useState<string>(NO_GPU);
+  const [utilisation, setUtilisation] = useState(DEFAULT_UTILISATION);
 
   const cfg = useMemo(() => findModel(modelId), [modelId]);
+  const gpu = gpuId ? GPU_PRICES[gpuId] : null;
 
+  // When a GPU is picked, its VRAM overrides the manual slider so the
+  // cost column reads from the same number as the capacity number.
+  const effectiveVramGb = gpu ? gpu.vram_gib : vramGb;
   const totalVramBytes = useMemo(
-    () => Math.round(vramGb * gpuCount * 1024 ** 3),
-    [vramGb, gpuCount],
+    () => Math.round(effectiveVramGb * gpuCount * 1024 ** 3),
+    [effectiveVramGb, gpuCount],
   );
 
   const rows = useMemo(() => {
@@ -36,12 +49,16 @@ export function PlannerView({ dataset }: { dataset: Dataset | null }) {
     return capacityGrid(cfg, totalVramBytes, nCtx, overheadBytes);
   }, [cfg, totalVramBytes, nCtx, overheadMb]);
 
+  const monthlyCost = gpu ? monthlyCostUsd(gpu, utilisation) * gpuCount : null;
+
   return (
     <>
       <p className="lede">
         Translate a GPU memory budget into max concurrent users per KV cache
         scheme. Hardware math is live; quality (PPL) and latency (ms/token)
-        columns come from the committed <code>results/</code> JSONL files.
+        columns come from the committed <code>results/</code> JSONL. Pick a
+        GPU to see the $/user/month column — prices are snapshots, not live
+        quotes.
       </p>
 
       <Controls
@@ -55,9 +72,20 @@ export function PlannerView({ dataset }: { dataset: Dataset | null }) {
         setNCtx={setNCtx}
         overheadMb={overheadMb}
         setOverheadMb={setOverheadMb}
+        gpuId={gpuId}
+        setGpuId={setGpuId}
+        utilisation={utilisation}
+        setUtilisation={setUtilisation}
+        gpuLockedVram={Boolean(gpu)}
       />
 
-      <ResultsTable rows={rows} modelId={modelId} nCtx={nCtx} dataset={dataset} />
+      <ResultsTable
+        rows={rows}
+        modelId={modelId}
+        nCtx={nCtx}
+        dataset={dataset}
+        monthlyCost={monthlyCost}
+      />
 
       <MemoryBreakdown rows={rows} vramBytes={totalVramBytes} />
     </>
@@ -75,9 +103,15 @@ interface ControlsProps {
   setNCtx: (v: number) => void;
   overheadMb: number;
   setOverheadMb: (v: number) => void;
+  gpuId: string;
+  setGpuId: (v: string) => void;
+  utilisation: number;
+  setUtilisation: (v: number) => void;
+  gpuLockedVram: boolean;
 }
 
 function Controls(p: ControlsProps) {
+  const gpuIds = Object.keys(GPU_PRICES).sort();
   return (
     <section className="controls">
       <label>
@@ -92,6 +126,21 @@ function Controls(p: ControlsProps) {
       </label>
 
       <label>
+        GPU (optional)
+        <select value={p.gpuId} onChange={(e) => p.setGpuId(e.target.value)}>
+          <option value="">— choose VRAM manually —</option>
+          {gpuIds.map((id) => {
+            const g = GPU_PRICES[id]!;
+            return (
+              <option key={id} value={id}>
+                {g.name} · ${g.usd_per_hour.toFixed(2)}/h
+              </option>
+            );
+          })}
+        </select>
+      </label>
+
+      <label>
         VRAM per GPU (GiB)
         <input
           type="number"
@@ -99,6 +148,7 @@ function Controls(p: ControlsProps) {
           max={1024}
           step={1}
           value={p.vramGb}
+          disabled={p.gpuLockedVram}
           onChange={(e) => p.setVramGb(Math.max(1, Number(e.target.value) || 0))}
         />
       </label>
@@ -139,6 +189,23 @@ function Controls(p: ControlsProps) {
           }
         />
       </label>
+
+      <label>
+        Utilisation (0..1)
+        <input
+          type="number"
+          min={0}
+          max={1}
+          step={0.05}
+          value={p.utilisation}
+          disabled={!p.gpuLockedVram}
+          onChange={(e) =>
+            p.setUtilisation(
+              Math.min(1, Math.max(0, Number(e.target.value) || 0)),
+            )
+          }
+        />
+      </label>
     </section>
   );
 }
@@ -148,9 +215,10 @@ interface ResultsTableProps {
   modelId: string;
   nCtx: number;
   dataset: Dataset | null;
+  monthlyCost: number | null;
 }
 
-function ResultsTable({ rows, modelId, nCtx, dataset }: ResultsTableProps) {
+function ResultsTable({ rows, modelId, nCtx, dataset, monthlyCost }: ResultsTableProps) {
   return (
     <section className="results">
       <table>
@@ -162,12 +230,13 @@ function ResultsTable({ rows, modelId, nCtx, dataset }: ResultsTableProps) {
             <th className="num">Weights</th>
             <th className="num">PPL</th>
             <th className="num">ms / token</th>
+            <th className="num">$/user/mo</th>
             <th>Source</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => {
-            const m = pickMeasurement(dataset, modelId, r.scheme, nCtx);
+            const m = pickMeasurement(dataset, modelId, r.scheme as Scheme, nCtx);
             const hasAny =
               m && (m.perplexity !== undefined || m.decode_ms_per_token !== undefined);
             return (
@@ -180,6 +249,7 @@ function ResultsTable({ rows, modelId, nCtx, dataset }: ResultsTableProps) {
                 <td className="num">{formatBytes(r.weight_bytes)}</td>
                 <td className="num">{formatNumber(m?.perplexity)}</td>
                 <td className="num">{formatNumber(m?.decode_ms_per_token)}</td>
+                <td className="num">{formatCostCell(monthlyCost, r.max_concurrent_users)}</td>
                 <td>{hasAny ? "measured" : "estimated"}</td>
               </tr>
             );
@@ -188,4 +258,10 @@ function ResultsTable({ rows, modelId, nCtx, dataset }: ResultsTableProps) {
       </table>
     </section>
   );
+}
+
+function formatCostCell(monthly: number | null, users: number): string {
+  if (monthly === null) return "—";
+  if (users === 0) return "∞";
+  return `$${(monthly / users).toFixed(3)}`;
 }

@@ -188,6 +188,95 @@ def test_json_output_is_valid_and_has_six_rows(capsys):
 # ---------------------------------------------------------------------------
 
 
+def test_gpu_flag_adds_cost_column_and_header(capsys):
+    rc = capacity_cli.main(
+        [
+            "--model",
+            "Qwen/Qwen2.5-0.5B",
+            "--gpu",
+            "aws.g6.xlarge",
+            "--n-ctx",
+            "1024",
+            "--estimate",
+        ]
+    )
+    assert rc == 0
+    out = capsys.readouterr().out
+    # Header carries the gpu id, utilisation default, and as_of date.
+    assert "gpu=aws.g6.xlarge" in out
+    assert "util=0.70" in out
+    assert "prices as of 2026-" in out
+    # Cost column header + at least one $ cell.
+    assert "$/user/mo" in out
+    assert "$0." in out
+
+
+def test_gpu_flag_resolves_vram_from_registry(capsys):
+    # g6.xlarge is a 24 GiB L4. The header must echo that even with no
+    # --vram-gb on the command line.
+    rc = capacity_cli.main(
+        [
+            "--model",
+            "Qwen/Qwen2.5-0.5B",
+            "--gpu",
+            "aws.g6.xlarge",
+            "--n-ctx",
+            "1024",
+            "--estimate",
+        ]
+    )
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "vram=24.0 GiB" in out
+
+
+def test_gpu_flag_json_output_includes_pricing_fields(capsys):
+    rc = capacity_cli.main(
+        [
+            "--model",
+            "Qwen/Qwen2.5-0.5B",
+            "--gpu",
+            "runpod.rtx_4090",
+            "--n-ctx",
+            "1024",
+            "--estimate",
+            "--json",
+        ]
+    )
+    assert rc == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["gpu"]["id"] == "runpod.rtx_4090"
+    assert payload["utilisation"] == pytest.approx(0.70)
+    # Every row carries a $/user/month number (positive float for non-zero capacity).
+    for row in payload["rows"]:
+        assert "usd_per_user_per_month" in row
+        if row["max_concurrent_users"] > 0:
+            assert row["usd_per_user_per_month"] > 0
+
+
+def test_missing_vram_without_gpu_fails_fast(capsys):
+    with pytest.raises(SystemExit, match="vram-gb or --gpu"):
+        capacity_cli.main(["--model", "Qwen/Qwen2.5-0.5B", "--n-ctx", "1024", "--estimate"])
+
+
+def test_unknown_gpu_fails_fast(capsys):
+    with pytest.raises(SystemExit) as exc:
+        capacity_cli.main(
+            [
+                "--model",
+                "Qwen/Qwen2.5-0.5B",
+                "--gpu",
+                "imaginary.k9000",
+                "--n-ctx",
+                "1024",
+                "--estimate",
+            ]
+        )
+    # ValueError from economics.gpu() bubbles up as SystemExit via argparse pipeline.
+    # ValueError is itself a SystemExit here because pytest catches both.
+    assert "imaginary" in str(exc.value) or "unknown" in str(exc.value).lower()
+
+
 def test_console_script_entry_point_runs():
     # Smoke-test the installed console script so we catch pyproject regressions.
     repo = Path(__file__).resolve().parents[1]

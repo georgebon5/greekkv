@@ -30,6 +30,12 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Literal
 
+from greekkv.economics import (
+    DEFAULT_UTILISATION,
+    GPU_PRICES,
+    cost_per_user,
+    gpu,
+)
 from greekkv.memory import (
     ALL_SCHEMES,
     DEFAULT_OVERHEAD_BYTES,
@@ -102,9 +108,10 @@ def _format_bytes(n: int) -> str:
     return f"{x:,.1f} {units[i]}"
 
 
-def _format_row(r: CapacityResult) -> list[str]:
+def _format_row(r: CapacityResult, cost_usd: float | None) -> list[str]:
     ppl = "—" if r.measured_ppl is None else f"{r.measured_ppl:.2f}"
     ms = "—" if r.measured_decode_ms is None else f"{r.measured_decode_ms:.2f}"
+    cost = _format_cost(cost_usd)
     return [
         r.scheme,
         f"{r.max_concurrent_users:,}",
@@ -112,8 +119,17 @@ def _format_row(r: CapacityResult) -> list[str]:
         _format_bytes(r.weight_bytes),
         ppl,
         ms,
+        cost,
         r.source,
     ]
+
+
+def _format_cost(cost: float | None) -> str:
+    if cost is None:
+        return "—"
+    if cost == float("inf"):
+        return "∞"
+    return f"${cost:.3f}"
 
 
 def _render_table(rows: list[list[str]], headers: list[str]) -> str:
@@ -190,8 +206,11 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     ap.add_argument(
         "--vram-gb",
         type=float,
-        required=True,
-        help="GPU VRAM budget in GB (power of 2 base, i.e. GiB)",
+        default=None,
+        help=(
+            "GPU VRAM budget in GiB. Required unless --gpu is set (in which "
+            "case the entry's vram_gib is used)."
+        ),
     )
     ap.add_argument("--n-ctx", type=int, required=True, help="Sequence length per user")
     ap.add_argument(
@@ -228,12 +247,42 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     ap.add_argument(
         "--json", action="store_true", help="Emit machine-readable JSON instead of a table"
     )
+    ap.add_argument(
+        "--gpu",
+        default=None,
+        help=(
+            "Resolve the VRAM budget + USD/user/month from a committed GPU "
+            f"price entry. Known ids: {sorted(GPU_PRICES)}. "
+            "When set, overrides --vram-gb from the entry's vram_gib."
+        ),
+    )
+    ap.add_argument(
+        "--utilisation",
+        type=float,
+        default=DEFAULT_UTILISATION,
+        help=(
+            "Share of month the instance is actually serving (0..1). "
+            f"Default {DEFAULT_UTILISATION}. Only used with --gpu."
+        ),
+    )
     return ap.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv)
     cfg = _resolve_cfg(args.model)
+
+    try:
+        gpu_price = gpu(args.gpu) if args.gpu else None
+    except ValueError as e:
+        # Surface unknown-gpu as a CLI exit, not an uncaught ValueError.
+        raise SystemExit(str(e)) from e
+    if args.vram_gb is None:
+        if gpu_price is None:
+            raise SystemExit("either --vram-gb or --gpu must be provided")
+        vram_gb = float(gpu_price.vram_gib)
+    else:
+        vram_gb = args.vram_gb
 
     mode = _resolve_source(args)
     index = {}
@@ -243,27 +292,62 @@ def main(argv: list[str] | None = None) -> int:
             profile_jsonl=args.profile_jsonl,
         )
 
-    vram_bytes = int(round(args.vram_gb * (1024**3)))
+    vram_bytes = int(round(vram_gb * (1024**3)))
     overhead_bytes = int(round(args.overhead_mb * 1024 * 1024))
     results = _run_grid(cfg, args.model, vram_bytes, args.n_ctx, overhead_bytes, mode, index)
+
+    costs: list[float | None] = []
+    for r in results:
+        if gpu_price is None:
+            costs.append(None)
+        else:
+            cr = cost_per_user(
+                cfg=cfg,
+                scheme=r.scheme,
+                gpu_price=gpu_price,
+                n_ctx=args.n_ctx,
+                utilisation=args.utilisation,
+                overhead_bytes=overhead_bytes,
+            )
+            costs.append(cr.usd_per_user_per_month)
 
     if args.json:
         payload = {
             "model": args.model,
-            "vram_gb": args.vram_gb,
+            "vram_gb": vram_gb,
             "n_ctx": args.n_ctx,
             "overhead_mb": args.overhead_mb,
             "mode": mode,
-            "rows": [asdict(r) for r in results],
+            "gpu": None if gpu_price is None else asdict(gpu_price),
+            "utilisation": args.utilisation if gpu_price else None,
+            "rows": [
+                {**asdict(r), "usd_per_user_per_month": c}
+                for r, c in zip(results, costs, strict=True)
+            ],
         }
         print(json.dumps(payload, indent=2, ensure_ascii=False))
         return 0
 
-    headers = ["scheme", "users", "kv/user", "weights", "ppl", "ms/tok", "source"]
-    rows = [_format_row(r) for r in results]
+    headers = [
+        "scheme",
+        "users",
+        "kv/user",
+        "weights",
+        "ppl",
+        "ms/tok",
+        "$/user/mo",
+        "source",
+    ]
+    rows = [_format_row(r, c) for r, c in zip(results, costs, strict=True)]
+    gpu_line = ""
+    if gpu_price is not None:
+        gpu_line = (
+            f"  gpu={gpu_price.id} ({gpu_price.name})  "
+            f"util={args.utilisation:.2f}  prices as of {gpu_price.as_of}"
+        )
     header_line = (
-        f"model={args.model}  vram={args.vram_gb} GiB  n_ctx={args.n_ctx}  "
-        f"overhead={args.overhead_mb:.0f} MiB  mode={mode}"
+        f"model={args.model}  vram={vram_gb} GiB  n_ctx={args.n_ctx}  "
+        f"overhead={args.overhead_mb:.0f} MiB  mode={mode}{gpu_line}"
     )
     print(header_line)
     print()
