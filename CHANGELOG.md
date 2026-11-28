@@ -9,6 +9,12 @@ discussion path stays one click away.
 
 ## [Unreleased]
 
+Tracking M4 Kaggle T4 re-run (Krikri / Meltemi quality cells),
+`triton_fused` kernel timings, and the follow-ups listed in
+[`README.md`](README.md) **Roadmap after v0.1.0**.
+
+## [0.1.1] — 2026-11-28
+
 ### Added
 - **Technical report** (#32): standalone 6-section write-up at
   `docs/report.md` with a committed `docs/report.pdf` (rendered via
@@ -27,10 +33,25 @@ discussion path stays one click away.
   wired up on T4). CLI at `experiments/throughput_sweep.py`; 13 unit
   tests; 12-row mock dataset at
   `results/throughput/qwen2_5_0_5b_mock.jsonl`.
+- **Cost estimation layer**: `greekkv.economics` with a static
+  10-entry GPU price registry (AWS g5/g6/p4d/p5, Lambda A10/A100/H100,
+  Runpod 4090/A100), `monthly_cost_usd`, and `cost_per_user`
+  helpers. `greekkv-capacity --gpu <id>` grows a `$/user/mo` column
+  and prints the as-of date alongside the row. 14 Python + 17
+  TypeScript tests, including 7 hard-coded TS↔Python parity
+  fixtures so the planner UI cannot drift from the CLI. See
+  [`docs/pricing.md`](docs/pricing.md).
+- **Planner UI**: GPU dropdown + utilisation knob + $/user/mo
+  column. Picking a GPU locks the VRAM slider to the entry's
+  `vram_gib` so cost and capacity read from the same number.
 
-Tracking M4 Kaggle T4 re-run (Krikri / Meltemi quality cells),
-`triton_fused` kernel timings, and the follow-ups listed in
-[`README.md`](README.md) **Roadmap after v0.1.0**.
+### Headline deltas (Qwen2.5-0.5B, n_ctx = 1024, util = 0.70)
+
+| GPU | fp16 $/user/mo | int8-kivi $/user/mo | Δ |
+|---|---:|---:|---:|
+| AWS g6.xlarge (L4) | $0.212 | $0.113 | **−47%** |
+| Runpod RTX 4090 | $0.116 | $0.062 | **−47%** |
+| Lambda H100 80 GiB | $0.188 | $0.100 | **−47%** |
 
 ## [0.1.0] — 2026-11-28
 
@@ -101,5 +122,6 @@ frozen `SOURCE_DATE_EPOCH` and fails if `docs/RESULTS.md` or
 `planner/public/data.json` diverge. Verified green in a fresh venv as
 of this tag.
 
-[Unreleased]: https://github.com/georgebon5/greekkv/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/georgebon5/greekkv/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/georgebon5/greekkv/releases/tag/v0.1.1
 [0.1.0]: https://github.com/georgebon5/greekkv/releases/tag/v0.1.0
