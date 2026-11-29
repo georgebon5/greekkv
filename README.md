@@ -92,7 +92,7 @@ Flipping `fp16 → int8-kivi` halves the cost per user on every GPU on the regis
 
 Rows tagged `measured` come from the T17 / T23 JSONL; `estimated` rows have no corresponding measurement row and blank the PPL / ms columns. See [`docs/capacity.md`](docs/capacity.md) for the arithmetic, scheme breakdown, and honesty contract, and [`planner/README.md`](planner/README.md) for the web app's build + deploy story.
 
-> **Note on Pages deployment:** The Pages workflow may not have run yet due to the same account-level Actions lock documented in [`docs/DECISIONS.md`](docs/DECISIONS.md) (ADR-0001). `cd planner && npm ci && npm run build && npm run preview` reproduces the deployed app locally.
+> **Note on Pages deployment:** The deployed URL above is served from a hand-built `gh-pages` branch (ADR-0003) because the account-level Actions lock (ADR-0001) blocks the official `actions/deploy-pages` workflow. `make deploy-pages` is the single command that rebuilds and republishes; `make deploy-pages-dry` previews it without pushing.
 
 ## Measured vs estimated
 
