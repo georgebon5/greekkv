@@ -37,3 +37,6 @@ results/raw/
 .env
 .env.*
 !.env.example
+
+# Transient worktree used by scripts/deploy_pages.sh
+.gh-pages-worktree/

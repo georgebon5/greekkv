@@ -73,3 +73,28 @@ First tooling choice of the project. Options considered:
 - Future tool additions (mypy, coverage, hypothesis) extend `pyproject.toml`
   and the `dev` optional-dependency group — no new config files.
 - `make check` is the single local entry point that mirrors CI.
+
+---
+
+## ADR-0003 — Deploy GitHub Pages via a hand-built `gh-pages` branch
+
+**Date:** 2026-11-29
+**Status:** Accepted (workaround for ADR-0001)
+
+### Context
+The `pages.yml` workflow (added in T29.6) builds `planner/dist/` and publishes it via the official `actions/deploy-pages@v4` action. That action requires GitHub Actions to execute, which this account cannot do under the Pre-Alpha billing lock documented in ADR-0001. For two weeks the README advertised a Pages URL that returned 404, which is worse than no URL at all — it looked like a broken project to anyone who clicked through from the release page or the LinkedIn post draft.
+
+Three deployment paths were considered:
+
+1. **Cloudflare Pages.** Requires a Cloudflare account + a `wrangler` login + repo connection. Works, but adds an external hard dependency.
+2. **surge.sh / Vercel.** Similar: external account + CLI credential + no in-repo artefact of the deployment.
+3. **Push `planner/dist/` to a `gh-pages` branch by hand.** GitHub Pages serves a branch directly without invoking Actions. No external account, no new credential, one one-time toggle in the repo settings.
+
+### Decision
+Use path (3). `scripts/deploy_pages.sh` builds the planner with `GREEKKV_BASE=/greekkv/`, checks out `gh-pages` through `git worktree`, replaces its contents with the fresh build, adds `.nojekyll`, commits, and pushes. `make deploy-pages` is the local entry point; `make deploy-pages-dry` prints what would be committed without pushing. The script refuses to run against a dirty working tree, so a stray edit cannot sneak into a deploy.
+
+### Consequences
+- Deploys happen on the author's laptop, not in CI. The commit hash of the `main` source is embedded in the `gh-pages` commit message so the two branches stay traceable.
+- The existing `pages.yml` workflow stays in the repo — it costs nothing when it does not run, and becomes the preferred path the day the Actions lock lifts. Deleting it now would just mean rewriting it later.
+- Anyone forking the repo gets the same deploy recipe out of the box. The one-time settings toggle (Settings → Pages → Deploy from a branch → `gh-pages` → `/ (root)`) is documented in `scripts/deploy_pages.sh`.
+- The `.gh-pages-worktree/` directory is a `git worktree`; it is gitignored and cleaned up by the script's trap, but `rm -rf` recovers if something interrupts a run.

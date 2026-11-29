@@ -18,6 +18,12 @@ discussion path stays one click away.
   percentage (lands at 45–48% across every GPU in the registry).
   12 vitest cases pin the shape and the arithmetic. See
   [`docs/compare.md`](docs/compare.md).
+- **Manual gh-pages deploy** (`make deploy-pages`): side-steps the
+  Actions billing lock by building the planner locally, pushing
+  `planner/dist/` to a dedicated `gh-pages` branch, and letting
+  GitHub Pages serve the branch directly. The deployed URL
+  (`georgebon5.github.io/greekkv/`) in the README is now live. See
+  ADR-0003 and `scripts/deploy_pages.sh`.
 
 Tracking M4 Kaggle T4 re-run (Krikri / Meltemi quality cells),
 `triton_fused` kernel timings, and the follow-ups listed in
