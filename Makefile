@@ -1,4 +1,4 @@
-.PHONY: help install check lint fmt test clean reproduce verify-reproduce release report-pdf
+.PHONY: help install check lint fmt test clean reproduce verify-reproduce release report-pdf deploy-pages deploy-pages-dry
 
 PY ?= python3
 # Frozen epoch used by verify-reproduce. Any valid Unix timestamp works;
@@ -17,6 +17,8 @@ help:
 	@echo "  verify-reproduce   run reproduce twice and fail if output drifts"
 	@echo "  release            pre-flight: pyproject/CHANGELOG/notes in sync + idempotent"
 	@echo "  report-pdf         render docs/report.md → docs/report.pdf (markdown-pdf)"
+	@echo "  deploy-pages       build planner/ and push dist/ to gh-pages branch"
+	@echo "  deploy-pages-dry   same as deploy-pages but without the git push"
 	@echo "  clean              remove caches and build artifacts"
 
 install:
@@ -79,6 +81,14 @@ release:
 
 report-pdf:
 	$(PY) scripts/build_report_pdf.py
+
+# GitHub Pages deploy that does not rely on Actions. See ADR-0003 and
+# scripts/deploy_pages.sh for the full story.
+deploy-pages:
+	@bash scripts/deploy_pages.sh
+
+deploy-pages-dry:
+	@bash scripts/deploy_pages.sh --dry-run
 
 clean:
 	rm -rf build dist *.egg-info .pytest_cache .ruff_cache .mypy_cache
