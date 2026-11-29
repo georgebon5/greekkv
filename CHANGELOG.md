@@ -24,6 +24,15 @@ discussion path stays one click away.
   GitHub Pages serve the branch directly. The deployed URL
   (`georgebon5.github.io/greekkv/`) in the README is now live. See
   ADR-0003 and `scripts/deploy_pages.sh`.
+- **Share links + CSV/JSON export**: every control on the Planner
+  and Compare tabs writes itself into the URL hash via
+  `useHashSync`. A `ShareBar` toolbar renders above each view with
+  one "Copy share link" button (clipboard API + prompt fallback)
+  and per-view CSV / JSON download buttons. Hash format is a plain
+  `key=value&key=value` string — readable, editable, and decoded
+  defensively (malformed field → fallback, unknown key → ignored).
+  16 vitest cases pin the round-trip and the defensive decoder. See
+  [`docs/sharing.md`](docs/sharing.md).
 
 Tracking M4 Kaggle T4 re-run (Krikri / Meltemi quality cells),
 `triton_fused` kernel timings, and the follow-ups listed in

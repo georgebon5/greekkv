@@ -1,11 +1,10 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { CompareView } from "./CompareView";
 import { DashboardView } from "./DashboardView";
 import { type Dataset, loadDataset } from "./measurements";
 import { PlannerView } from "./PlannerView";
-
-type Tab = "planner" | "compare" | "dashboard";
+import { decodeConfig, encodeConfig, type SharedState, type Tab } from "./shareState";
 
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: "planner", label: "Planner" },
@@ -14,11 +13,38 @@ const TABS: Array<{ id: Tab; label: string }> = [
 ];
 
 export function App() {
-  const [tab, setTab] = useState<Tab>("planner");
+  // Read the hash exactly once at mount so a fresh page-load respects
+  // the shared config. Thereafter we track the tab in React state and
+  // write the hash on every nav / control change (done inside the
+  // child views).
+  const initial = useMemo<SharedState>(
+    () =>
+      typeof window === "undefined"
+        ? decodeConfig("")
+        : decodeConfig(window.location.hash),
+    [],
+  );
+  const [tab, setTab] = useState<Tab>(initial.tab);
   const [dataset, setDataset] = useState<Dataset | null>(null);
 
   useEffect(() => {
     void loadDataset(import.meta.env.BASE_URL).then(setDataset);
+  }, []);
+
+  // When the user clicks a tab, mirror it into the hash under the
+  // same key the codec expects. Keep every other hash field as-is so
+  // a sharable deep link survives tab switches.
+  const switchTab = useCallback((next: Tab) => {
+    setTab(next);
+    if (typeof window === "undefined") return;
+    const current = decodeConfig(window.location.hash);
+    current.tab = next;
+    // Re-encode so the key order stays canonical.
+    const hash = encodeConfig(current);
+    // history.replaceState keeps us from flooding the back button.
+    const base = `${window.location.pathname}${window.location.search}`;
+    const url = hash ? `${base}#${hash}` : base;
+    window.history.replaceState(null, "", url);
   }, []);
 
   return (
@@ -31,7 +57,7 @@ export function App() {
               key={t.id}
               type="button"
               className={tab === t.id ? "tab active" : "tab"}
-              onClick={() => setTab(t.id)}
+              onClick={() => switchTab(t.id)}
               aria-current={tab === t.id ? "page" : undefined}
             >
               {t.label}
@@ -40,8 +66,8 @@ export function App() {
         </nav>
       </header>
 
-      {tab === "planner" && <PlannerView dataset={dataset} />}
-      {tab === "compare" && <CompareView />}
+      {tab === "planner" && <PlannerView dataset={dataset} initial={initial} />}
+      {tab === "compare" && <CompareView initial={initial} />}
       {tab === "dashboard" && <DashboardView dataset={dataset} />}
 
       <footer>

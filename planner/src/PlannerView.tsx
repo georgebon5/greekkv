@@ -1,20 +1,26 @@
 // The planner tab — live capacity table + memory breakdown.
 // T35 adds an optional GPU price selector that fills a $/user/month
-// column. When no GPU is picked the pricing column shows "—" and
-// the numbers behave exactly as they did before.
+// column. T39 adds URL-hash sync + export buttons.
 
 import { useMemo, useState } from "react";
 
-import { capacityGrid, type CapacityRow, type Scheme } from "./capacity";
+import { capacityGrid, type CapacityRow } from "./capacity";
 import {
   DEFAULT_UTILISATION,
   GPU_PRICES,
   monthlyCostUsd,
 } from "./economics";
+import {
+  plannerAsCsv,
+  plannerAsJson,
+} from "./exportRows";
 import { formatBytes, formatInt, formatNumber } from "./format";
 import { MemoryBreakdown } from "./MemoryBreakdown";
-import { type Dataset, pickMeasurement } from "./measurements";
+import { type Dataset, pickMeasurement, type Measurement } from "./measurements";
 import { KNOWN_MODELS, findModel } from "./models";
+import { ShareBar } from "./ShareBar";
+import type { SharedState } from "./shareState";
+import { useHashSync } from "./useSharedState";
 
 const N_CTX_CHOICES = [256, 512, 1024, 2048, 4096, 8192];
 const DEFAULT_MODEL = "Qwen/Qwen2.5-0.5B";
@@ -24,14 +30,23 @@ const DEFAULT_N_CTX = 1024;
 const DEFAULT_OVERHEAD_MB = 650;
 const NO_GPU = "" as const;
 
-export function PlannerView({ dataset }: { dataset: Dataset | null }) {
-  const [modelId, setModelId] = useState(DEFAULT_MODEL);
-  const [vramGb, setVramGb] = useState(DEFAULT_VRAM_GB);
-  const [gpuCount, setGpuCount] = useState(DEFAULT_GPU_COUNT);
-  const [nCtx, setNCtx] = useState(DEFAULT_N_CTX);
-  const [overheadMb, setOverheadMb] = useState(DEFAULT_OVERHEAD_MB);
-  const [gpuId, setGpuId] = useState<string>(NO_GPU);
-  const [utilisation, setUtilisation] = useState(DEFAULT_UTILISATION);
+interface PlannerViewProps {
+  dataset: Dataset | null;
+  initial: SharedState;
+}
+
+export function PlannerView({ dataset, initial }: PlannerViewProps) {
+  const [modelId, setModelId] = useState(initial.modelId ?? DEFAULT_MODEL);
+  const [vramGb, setVramGb] = useState(initial.vramGb ?? DEFAULT_VRAM_GB);
+  const [gpuCount, setGpuCount] = useState(initial.gpuCount ?? DEFAULT_GPU_COUNT);
+  const [nCtx, setNCtx] = useState(initial.nCtx ?? DEFAULT_N_CTX);
+  const [overheadMb, setOverheadMb] = useState(
+    initial.overheadMb ?? DEFAULT_OVERHEAD_MB,
+  );
+  const [gpuId, setGpuId] = useState<string>(initial.gpuId ?? NO_GPU);
+  const [utilisation, setUtilisation] = useState(
+    initial.utilisation ?? DEFAULT_UTILISATION,
+  );
 
   const cfg = useMemo(() => findModel(modelId), [modelId]);
   const gpu = gpuId ? GPU_PRICES[gpuId] : null;
@@ -51,6 +66,42 @@ export function PlannerView({ dataset }: { dataset: Dataset | null }) {
 
   const monthlyCost = gpu ? monthlyCostUsd(gpu, utilisation) * gpuCount : null;
 
+  // Keep the URL hash in lockstep with the current controls.
+  const shareState: Partial<SharedState> = {
+    tab: "planner",
+    modelId,
+    vramGb,
+    gpuCount,
+    nCtx,
+    overheadMb,
+    gpuId: gpuId || null,
+    utilisation,
+  };
+  useHashSync(shareState);
+
+  function handleExport(fmt: "csv" | "json") {
+    const measurements: Record<string, Measurement | null> = {};
+    for (const r of rows) {
+      measurements[r.scheme] = pickMeasurement(dataset, modelId, r.scheme, nCtx);
+    }
+    const input = {
+      model: modelId,
+      gpuId: gpuId || null,
+      utilisation,
+      vramGb: effectiveVramGb,
+      nCtx,
+      overheadMb,
+      monthlyCostUsd: monthlyCost,
+      rows,
+      measurements,
+    };
+    const stem = `greekkv-planner-${slug(modelId)}-nctx${nCtx}${gpu ? "-" + slug(gpuId) : ""}`;
+    if (fmt === "csv") {
+      return { filename: `${stem}.csv`, text: plannerAsCsv(input) };
+    }
+    return { filename: `${stem}.json`, text: plannerAsJson(input) };
+  }
+
   return (
     <>
       <p className="lede">
@@ -60,6 +111,8 @@ export function PlannerView({ dataset }: { dataset: Dataset | null }) {
         GPU to see the $/user/month column — prices are snapshots, not live
         quotes.
       </p>
+
+      <ShareBar state={shareState} onExport={handleExport} />
 
       <Controls
         modelId={modelId}
@@ -90,6 +143,10 @@ export function PlannerView({ dataset }: { dataset: Dataset | null }) {
       <MemoryBreakdown rows={rows} vramBytes={totalVramBytes} />
     </>
   );
+}
+
+function slug(s: string): string {
+  return s.replace(/[^a-zA-Z0-9.-]/g, "_").toLowerCase();
 }
 
 interface ControlsProps {
@@ -236,7 +293,7 @@ function ResultsTable({ rows, modelId, nCtx, dataset, monthlyCost }: ResultsTabl
         </thead>
         <tbody>
           {rows.map((r) => {
-            const m = pickMeasurement(dataset, modelId, r.scheme as Scheme, nCtx);
+            const m = pickMeasurement(dataset, modelId, r.scheme, nCtx);
             const hasAny =
               m && (m.perplexity !== undefined || m.decode_ms_per_token !== undefined);
             return (
