@@ -9,6 +9,16 @@ discussion path stays one click away.
 
 ## [Unreleased]
 
+### Added
+- **Compare tab** in the planner: pick 2+ models, see them side by
+  side under the same GPU/n_ctx/utilisation. Multi-model `compareCapacity`
+  core + `int8KiviSavings` helper (TS); default selection picks the
+  three 7–8B Greek-relevant models (Qwen2.5-7B, Krikri-8B, Meltemi-7B).
+  Headline "fp16 → int8-kivi savings per model" strip renders a per-row
+  percentage (lands at 45–48% across every GPU in the registry).
+  12 vitest cases pin the shape and the arithmetic. See
+  [`docs/compare.md`](docs/compare.md).
+
 Tracking M4 Kaggle T4 re-run (Krikri / Meltemi quality cells),
 `triton_fused` kernel timings, and the follow-ups listed in
 [`README.md`](README.md) **Roadmap after v0.1.0**.
