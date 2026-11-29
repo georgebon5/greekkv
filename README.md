@@ -77,6 +77,7 @@ Everything under `results/` is already committed, so `make reproduce` never call
 
 - **Planner.** Pick a model, dial VRAM / GPU count / context length, and watch max concurrent users update live per scheme. Perplexity and decode-latency columns are populated from the committed `results/` JSONL via `scripts/build_report.py → planner/public/data.json`.
 - **Compare.** Side-by-side ranking of 2+ models under the same GPU budget — the view that makes the 4.38× tokenizer tax visible as concrete user counts. Pairs with a savings strip that prints "X% cheaper" per model when a GPU is picked. See [`docs/compare.md`](docs/compare.md).
+- **Share + export.** Every control writes itself into the URL hash — copy the browser bar and paste anywhere, the recipient lands on exactly the same table. CSV and JSON exports are one click away. See [`docs/sharing.md`](docs/sharing.md).
 - **Dashboard.** Three charts over the committed JSONL: perplexity × n_ctx (log-y), decode latency × n_ctx (linear-y), and fidelity top-1 vs KL scatter. Every dot is one JSONL row — no interpolation, no smoothing. See [`docs/dashboard.md`](docs/dashboard.md).
 
 **CLI:** after `pip install -e .`, the `greekkv-capacity` command is on your PATH:
