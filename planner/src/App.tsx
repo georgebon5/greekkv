@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
 
+import { CompareView } from "./CompareView";
 import { DashboardView } from "./DashboardView";
 import { type Dataset, loadDataset } from "./measurements";
 import { PlannerView } from "./PlannerView";
 
-type Tab = "planner" | "dashboard";
+type Tab = "planner" | "compare" | "dashboard";
 
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: "planner", label: "Planner" },
+  { id: "compare", label: "Compare" },
   { id: "dashboard", label: "Dashboard" },
 ];
 
@@ -38,11 +40,9 @@ export function App() {
         </nav>
       </header>
 
-      {tab === "planner" ? (
-        <PlannerView dataset={dataset} />
-      ) : (
-        <DashboardView dataset={dataset} />
-      )}
+      {tab === "planner" && <PlannerView dataset={dataset} />}
+      {tab === "compare" && <CompareView />}
+      {tab === "dashboard" && <DashboardView dataset={dataset} />}
 
       <footer>
         <p className="muted">
