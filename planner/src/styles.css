@@ -231,6 +231,34 @@ footer {
   font-size: 0.78rem;
 }
 
+.share-bar {
+  display: flex;
+  gap: 0.4rem;
+  justify-content: flex-end;
+  align-items: center;
+  margin: 0 0 0.75rem;
+}
+
+.share-btn {
+  background: #fff;
+  border: 1px solid #c8c8cd;
+  border-radius: 4px;
+  padding: 0.35rem 0.75rem;
+  font: inherit;
+  font-size: 0.85rem;
+  color: #333;
+  cursor: pointer;
+  transition: background 100ms;
+}
+
+.share-btn:hover {
+  background: #f1f3f5;
+}
+
+.share-btn:active {
+  background: #e3e3e5;
+}
+
 .compare-controls .compare-models {
   grid-column: 1 / -1;
   display: flex;

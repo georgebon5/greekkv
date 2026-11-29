@@ -16,8 +16,12 @@ import {
   GPU_PRICES,
   type GPUPrice,
 } from "./economics";
+import { compareAsCsv, compareAsJson } from "./exportRows";
 import { formatBytes, formatInt } from "./format";
 import { KNOWN_MODELS, findModel, type KnownModel } from "./models";
+import { ShareBar } from "./ShareBar";
+import type { SharedState } from "./shareState";
+import { useHashSync } from "./useSharedState";
 
 const N_CTX_CHOICES = [256, 512, 1024, 2048, 4096, 8192];
 const DEFAULT_VRAM_GB = 16;
@@ -30,14 +34,22 @@ const DEFAULT_SELECTION = [
   "ilsp/Meltemi-7B-Instruct-v1.5",
 ];
 
-export function CompareView() {
-  const [selectedIds, setSelectedIds] = useState<string[]>(DEFAULT_SELECTION);
-  const [vramGb, setVramGb] = useState(DEFAULT_VRAM_GB);
-  const [gpuCount, setGpuCount] = useState(DEFAULT_GPU_COUNT);
-  const [nCtx, setNCtx] = useState(DEFAULT_N_CTX);
-  const [overheadMb, setOverheadMb] = useState(DEFAULT_OVERHEAD_MB);
-  const [gpuId, setGpuId] = useState("");
-  const [utilisation, setUtilisation] = useState(DEFAULT_UTILISATION);
+export function CompareView({ initial }: { initial: SharedState }) {
+  const [selectedIds, setSelectedIds] = useState<string[]>(
+    initial.modelIds && initial.modelIds.length > 0
+      ? initial.modelIds
+      : DEFAULT_SELECTION,
+  );
+  const [vramGb, setVramGb] = useState(initial.vramGb ?? DEFAULT_VRAM_GB);
+  const [gpuCount, setGpuCount] = useState(initial.gpuCount ?? DEFAULT_GPU_COUNT);
+  const [nCtx, setNCtx] = useState(initial.nCtx ?? DEFAULT_N_CTX);
+  const [overheadMb, setOverheadMb] = useState(
+    initial.overheadMb ?? DEFAULT_OVERHEAD_MB,
+  );
+  const [gpuId, setGpuId] = useState(initial.gpuId ?? "");
+  const [utilisation, setUtilisation] = useState(
+    initial.utilisation ?? DEFAULT_UTILISATION,
+  );
 
   const gpu = gpuId ? GPU_PRICES[gpuId] : null;
   const effectiveVramGb = gpu ? gpu.vram_gib : vramGb;
@@ -66,6 +78,27 @@ export function CompareView() {
 
   const savings = useMemo(() => (grid ? int8KiviSavings(grid) : []), [grid]);
 
+  const shareState: Partial<SharedState> = {
+    tab: "compare",
+    modelIds: selectedIds,
+    vramGb,
+    gpuCount,
+    nCtx,
+    overheadMb,
+    gpuId: gpuId || null,
+    utilisation,
+  };
+  useHashSync(shareState);
+
+  function handleExport(fmt: "csv" | "json") {
+    if (!grid) return null;
+    const stem = `greekkv-compare-${selectedIds.length}models-nctx${nCtx}${gpu ? "-" + slug(gpuId) : ""}`;
+    if (fmt === "csv") {
+      return { filename: `${stem}.csv`, text: compareAsCsv(grid) };
+    }
+    return { filename: `${stem}.json`, text: compareAsJson(grid) };
+  }
+
   return (
     <>
       <p className="lede">
@@ -74,6 +107,8 @@ export function CompareView() {
         spend fewer tokens per Greek word than Qwen's English-centric BPE —
         this is the view where that difference turns into user counts.
       </p>
+
+      <ShareBar state={shareState} onExport={grid ? handleExport : undefined} />
 
       <CompareControls
         allModels={KNOWN_MODELS}
@@ -127,6 +162,10 @@ interface CompareControlsProps {
   utilisation: number;
   setUtilisation: (v: number) => void;
   gpuLocked: boolean;
+}
+
+function slug(s: string): string {
+  return s.replace(/[^a-zA-Z0-9.-]/g, "_").toLowerCase();
 }
 
 function CompareControls(p: CompareControlsProps) {
