@@ -33,6 +33,15 @@ discussion path stays one click away.
   defensively (malformed field → fallback, unknown key → ignored).
   16 vitest cases pin the round-trip and the defensive decoder. See
   [`docs/sharing.md`](docs/sharing.md).
+- **Prescriptive planner (Recommend tab + `greekkv-recommend` CLI)**:
+  state requirements (min users, n_ctx, optional PPL / decode-ms
+  floors), get the whole `(model × scheme × GPU)` grid ranked by
+  $/user/month. Hard constraints always apply; soft quality
+  constraints apply *only* to cells that have a committed
+  measurement, so unmeasured rows (e.g. Krikri-8B) pass the gate
+  and carry an `unmeasured` tag for the reader. 15 TS + 12 Python
+  parity tests pin the ranking and the rejection taxonomy. See
+  [`docs/recommend.md`](docs/recommend.md).
 
 Tracking M4 Kaggle T4 re-run (Krikri / Meltemi quality cells),
 `triton_fused` kernel timings, and the follow-ups listed in
