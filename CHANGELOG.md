@@ -9,6 +9,12 @@ discussion path stays one click away.
 
 ## [Unreleased]
 
+Tracking M4 Kaggle T4 re-run (Krikri / Meltemi quality cells),
+`triton_fused` kernel timings, and the follow-ups listed in
+[`README.md`](README.md) **Roadmap after v0.1.0**.
+
+## [0.1.2] — 2026-11-30
+
 ### Added
 - **Compare tab** in the planner: pick 2+ models, see them side by
   side under the same GPU/n_ctx/utilisation. Multi-model `compareCapacity`
@@ -43,9 +49,14 @@ discussion path stays one click away.
   parity tests pin the ranking and the rejection taxonomy. See
   [`docs/recommend.md`](docs/recommend.md).
 
-Tracking M4 Kaggle T4 re-run (Krikri / Meltemi quality cells),
-`triton_fused` kernel timings, and the follow-ups listed in
-[`README.md`](README.md) **Roadmap after v0.1.0**.
+### Headline deltas vs v0.1.1
+
+- The deployed planner URL is live for the first time (previously 404
+  because of the Actions billing lock).
+- The planner grew from 2 tabs (Planner + Dashboard) to 4 tabs
+  (Planner + Compare + Recommend + Dashboard).
+- The TypeScript suite grew from 62 to 105 tests (+43). The Python
+  suite grew from 325 to 337 (+12).
 
 ## [0.1.1] — 2026-11-28
 
@@ -156,6 +167,7 @@ frozen `SOURCE_DATE_EPOCH` and fails if `docs/RESULTS.md` or
 `planner/public/data.json` diverge. Verified green in a fresh venv as
 of this tag.
 
-[Unreleased]: https://github.com/georgebon5/greekkv/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/georgebon5/greekkv/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/georgebon5/greekkv/releases/tag/v0.1.2
 [0.1.1]: https://github.com/georgebon5/greekkv/releases/tag/v0.1.1
 [0.1.0]: https://github.com/georgebon5/greekkv/releases/tag/v0.1.0
