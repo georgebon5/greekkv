@@ -4,11 +4,13 @@ import { CompareView } from "./CompareView";
 import { DashboardView } from "./DashboardView";
 import { type Dataset, loadDataset } from "./measurements";
 import { PlannerView } from "./PlannerView";
+import { RecommendView } from "./RecommendView";
 import { decodeConfig, encodeConfig, type SharedState, type Tab } from "./shareState";
 
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: "planner", label: "Planner" },
   { id: "compare", label: "Compare" },
+  { id: "recommend", label: "Recommend" },
   { id: "dashboard", label: "Dashboard" },
 ];
 
@@ -68,6 +70,7 @@ export function App() {
 
       {tab === "planner" && <PlannerView dataset={dataset} initial={initial} />}
       {tab === "compare" && <CompareView initial={initial} />}
+      {tab === "recommend" && <RecommendView dataset={dataset} />}
       {tab === "dashboard" && <DashboardView dataset={dataset} />}
 
       <footer>
