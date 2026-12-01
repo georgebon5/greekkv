@@ -13,6 +13,7 @@ import { DEFAULT_UTILISATION } from "./economics";
 import { formatInt } from "./format";
 import { type Dataset, type Measurement } from "./measurements";
 import { KNOWN_MODELS } from "./models";
+import { RECOMMEND_PRESETS, type RecommendPreset } from "./presets";
 import { recommend, type Candidate } from "./recommend";
 
 const N_CTX_CHOICES = [256, 512, 1024, 2048, 4096, 8192];
@@ -33,6 +34,26 @@ export function RecommendView({ dataset }: { dataset: Dataset | null }) {
   const [schemeFilter, setSchemeFilter] = useState<Set<Scheme>>(
     new Set(ALL_SCHEMES),
   );
+  const [activePreset, setActivePreset] = useState<string | null>(null);
+
+  function applyPreset(p: RecommendPreset) {
+    const v = p.values;
+    if (v.minUsers !== undefined) setMinUsers(v.minUsers);
+    if (v.nCtx !== undefined) setNCtx(v.nCtx);
+    if (v.overheadMb !== undefined) setOverheadMb(v.overheadMb);
+    if (v.utilisation !== undefined) setUtilisation(v.utilisation);
+    if (v.maxPpl !== undefined) setMaxPpl(v.maxPpl);
+    if (v.maxDecodeMs !== undefined) setMaxDecodeMs(v.maxDecodeMs);
+    if (v.modelFilter !== undefined) setModelFilter(new Set(v.modelFilter));
+    if (v.schemeFilter !== undefined) setSchemeFilter(new Set(v.schemeFilter));
+    setActivePreset(p.id);
+  }
+
+  // Clear the active-preset highlight whenever the reader touches any
+  // control — the state no longer matches the preset.
+  function clearPreset() {
+    if (activePreset !== null) setActivePreset(null);
+  }
 
   // Pull measurements out of the loaded dataset so the quality gates
   // can actually do work. If the dataset hasn't loaded yet we pass an
@@ -83,23 +104,25 @@ export function RecommendView({ dataset }: { dataset: Dataset | null }) {
         amount of suspicion.
       </p>
 
+      <PresetBar active={activePreset} onPick={applyPreset} />
+
       <RequirementsForm
         minUsers={minUsers}
-        setMinUsers={setMinUsers}
+        setMinUsers={(v) => { setMinUsers(v); clearPreset(); }}
         nCtx={nCtx}
-        setNCtx={setNCtx}
+        setNCtx={(v) => { setNCtx(v); clearPreset(); }}
         overheadMb={overheadMb}
-        setOverheadMb={setOverheadMb}
+        setOverheadMb={(v) => { setOverheadMb(v); clearPreset(); }}
         utilisation={utilisation}
-        setUtilisation={setUtilisation}
+        setUtilisation={(v) => { setUtilisation(v); clearPreset(); }}
         maxPpl={maxPpl}
-        setMaxPpl={setMaxPpl}
+        setMaxPpl={(v) => { setMaxPpl(v); clearPreset(); }}
         maxDecodeMs={maxDecodeMs}
-        setMaxDecodeMs={setMaxDecodeMs}
+        setMaxDecodeMs={(v) => { setMaxDecodeMs(v); clearPreset(); }}
         modelFilter={modelFilter}
-        setModelFilter={setModelFilter}
+        setModelFilter={(v) => { setModelFilter(v); clearPreset(); }}
         schemeFilter={schemeFilter}
-        setSchemeFilter={setSchemeFilter}
+        setSchemeFilter={(v) => { setSchemeFilter(v); clearPreset(); }}
       />
 
       {!result ? (
@@ -361,6 +384,39 @@ function RankedList({
           ))}
         </tbody>
       </table>
+    </section>
+  );
+}
+
+function PresetBar({
+  active,
+  onPick,
+}: {
+  active: string | null;
+  onPick: (p: RecommendPreset) => void;
+}) {
+  const [hovered, setHovered] = useState<string | null>(null);
+  const shown =
+    (hovered && RECOMMEND_PRESETS.find((p) => p.id === hovered)) ||
+    (active && RECOMMEND_PRESETS.find((p) => p.id === active)) ||
+    null;
+  return (
+    <section className="preset-bar" aria-label="Recommendation presets">
+      <div className="preset-buttons">
+        {RECOMMEND_PRESETS.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            className={active === p.id ? "preset-btn active" : "preset-btn"}
+            onClick={() => onPick(p)}
+            onMouseEnter={() => setHovered(p.id)}
+            onMouseLeave={() => setHovered(null)}
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
+      {shown && <p className="preset-description muted">{shown.description}</p>}
     </section>
   );
 }
