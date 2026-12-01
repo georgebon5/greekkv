@@ -8,13 +8,14 @@
 
 import { useMemo, useState } from "react";
 
+import { BreakpointAnalyzer } from "./BreakpointAnalyzer";
 import { ALL_SCHEMES, type Scheme } from "./capacity";
 import { DEFAULT_UTILISATION } from "./economics";
 import { formatInt } from "./format";
 import { type Dataset, type Measurement } from "./measurements";
 import { KNOWN_MODELS } from "./models";
 import { RECOMMEND_PRESETS, type RecommendPreset } from "./presets";
-import { recommend, type Candidate } from "./recommend";
+import { recommend, type Candidate, type Requirements } from "./recommend";
 
 const N_CTX_CHOICES = [256, 512, 1024, 2048, 4096, 8192];
 const DEFAULT_MIN_USERS = 500;
@@ -153,6 +154,22 @@ export function RecommendView({ dataset }: { dataset: Dataset | null }) {
           showReason
         />
       )}
+
+      <BreakpointAnalyzer
+        baseReq={
+          {
+            minConcurrentUsers: minUsers,
+            nCtx,
+            modelCandidates: [...modelFilter],
+            schemeCandidates: [...schemeFilter],
+            overheadBytes: Math.round(overheadMb * 1024 * 1024),
+            utilisation,
+            maxPerplexity: maxPpl === "" ? undefined : maxPpl,
+            maxDecodeMsPerToken: maxDecodeMs === "" ? undefined : maxDecodeMs,
+          } satisfies Requirements
+        }
+        measurements={measurements}
+      />
     </>
   );
 }
