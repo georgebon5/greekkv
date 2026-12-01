@@ -9,6 +9,12 @@ discussion path stays one click away.
 
 ## [Unreleased]
 
+Tracking M4 Kaggle T4 re-run (Krikri / Meltemi quality cells),
+`triton_fused` kernel timings, and the follow-ups listed in
+[`README.md`](README.md) **Roadmap after v0.1.0**.
+
+## [0.1.3] — 2026-12-01
+
 ### Added
 - **Tokenizer playground** tab + committed static dataset. Pick one
   of 12 curated Greek / English samples, see how many tokens each of
@@ -19,10 +25,16 @@ discussion path stays one click away.
   headline invariants. Regenerable via
   `python scripts/build_tokenizer_samples.py`. See
   [`docs/tokenizer_playground.md`](docs/tokenizer_playground.md).
-
-Tracking M4 Kaggle T4 re-run (Krikri / Meltemi quality cells),
-`triton_fused` kernel timings, and the follow-ups listed in
-[`README.md`](README.md) **Roadmap after v0.1.0**.
+- **Recommend preset buttons**: 5 one-click requirement profiles
+  (Startup / Production / Cost-first / Quality-first / Greek-only)
+  at the top of the Recommend view. Each preset patches only the
+  fields it owns; touching any control clears the active highlight.
+  9 vitest cases pin the registry semantics (quality-first drops
+  aggressive schemes, cost-first drops safe ones, greek-focus drops
+  Qwen, cross-reference integrity).
+- **`.claude/settings.json`** with 40 permission-allow patterns for
+  the GreekKV workflow (git/gh/make/npm/cmake/npx) — committed so
+  future sessions and contributors skip ~70% of permission prompts.
 
 ## [0.1.2] — 2026-11-30
 
@@ -178,7 +190,8 @@ frozen `SOURCE_DATE_EPOCH` and fails if `docs/RESULTS.md` or
 `planner/public/data.json` diverge. Verified green in a fresh venv as
 of this tag.
 
-[Unreleased]: https://github.com/georgebon5/greekkv/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/georgebon5/greekkv/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/georgebon5/greekkv/releases/tag/v0.1.3
 [0.1.2]: https://github.com/georgebon5/greekkv/releases/tag/v0.1.2
 [0.1.1]: https://github.com/georgebon5/greekkv/releases/tag/v0.1.1
 [0.1.0]: https://github.com/georgebon5/greekkv/releases/tag/v0.1.0
