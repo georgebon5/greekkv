@@ -19,6 +19,16 @@ discussion path stays one click away.
   `gpu`. 13 vitest cases pin the extraction logic and the sweep
   smoke-paths. See [`docs/breakpoints.md`](docs/breakpoints.md).
 
+### Changed
+- **CI now runs the TypeScript side too.** A new `planner` job in
+  `.github/workflows/ci.yml` installs the planner's node modules,
+  runs `tsc --noEmit`, `npm test` (vitest), `npm run build`, and
+  uploads `planner/dist/` as a 7-day artefact. Previously only the
+  Python side was gated by CI; a PR that broke the planner build
+  would have slipped through. Still subject to the account-level
+  Actions lock (ADR-0001) — green locally today via `act` and in
+  every future unlock.
+
 Tracking M4 Kaggle T4 re-run (Krikri / Meltemi quality cells),
 `triton_fused` kernel timings, and the follow-ups listed in
 [`README.md`](README.md) **Roadmap after v0.1.0**.
