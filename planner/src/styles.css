@@ -379,6 +379,76 @@ footer {
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
 }
 
+.tokenizer-controls {
+  grid-template-columns: 1fr;
+}
+
+.tokenizer-sample {
+  background: #fff;
+  border: 1px solid #e3e3e5;
+  border-radius: 8px;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1rem;
+}
+
+.sample-text {
+  margin: 0 0 0.5rem;
+  padding: 0.75rem 1rem;
+  border-left: 3px solid #4C6EF5;
+  background: #F8FAFF;
+  font-size: 1rem;
+  line-height: 1.55;
+  border-radius: 0 4px 4px 0;
+}
+
+.sample-meta {
+  margin-bottom: 1rem;
+  font-size: 0.82rem;
+}
+
+.sample-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.sample-table th,
+.sample-table td {
+  padding: 0.45rem 0.6rem;
+  text-align: left;
+  border-bottom: 1px solid #eee;
+}
+
+.sample-table th {
+  font-size: 0.82rem;
+  color: #555;
+  font-weight: 600;
+  background: #fafafb;
+}
+
+.sample-table td.num,
+.sample-table th.num {
+  text-align: right;
+}
+
+.sample-row-winner {
+  background: #ECFDF5;
+}
+
+.sample-row-winner code {
+  background: transparent;
+  font-weight: 600;
+}
+
+.tokenizer-bad {
+  color: #B91C1C;
+  font-weight: 600;
+}
+
+.tokenizer-aggregate p {
+  margin: 0 1rem 0.75rem;
+}
+
 .chart-svg {
   width: 100%;
   height: auto;
