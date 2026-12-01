@@ -169,9 +169,7 @@ def main() -> int:
     try:
         from transformers import AutoTokenizer  # noqa: PLC0415
     except ImportError as e:
-        raise SystemExit(
-            "transformers is not installed. Run `pip install transformers`."
-        ) from e
+        raise SystemExit("transformers is not installed. Run `pip install transformers`.") from e
 
     tokenizer_meta: list[dict] = []
     loaded: list[tuple[str, str, object]] = []
@@ -213,7 +211,9 @@ def main() -> int:
     }
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"Wrote {OUTPUT.relative_to(REPO_ROOT)}  ({len(out_samples)} samples × {len(loaded)} tokenizers)")
+    print(
+        f"Wrote {OUTPUT.relative_to(REPO_ROOT)}  ({len(out_samples)} samples × {len(loaded)} tokenizers)"
+    )
     return 0
 
 

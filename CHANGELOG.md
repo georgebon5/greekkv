@@ -9,6 +9,17 @@ discussion path stays one click away.
 
 ## [Unreleased]
 
+### Added
+- **Tokenizer playground** tab + committed static dataset. Pick one
+  of 12 curated Greek / English samples, see how many tokens each of
+  4 tokenizers (Krikri, Meltemi, Qwen2.5, SmolLM2) spends on it. The
+  aggregate `EL / EN` column reproduces the headline tokenizer-tax
+  finding: Meltemi 0.99×, Krikri 1.05×, Qwen2.5 3.77×, SmolLM2 3.67×.
+  13 vitest cases pin the arithmetic and the committed dataset's
+  headline invariants. Regenerable via
+  `python scripts/build_tokenizer_samples.py`. See
+  [`docs/tokenizer_playground.md`](docs/tokenizer_playground.md).
+
 Tracking M4 Kaggle T4 re-run (Krikri / Meltemi quality cells),
 `triton_fused` kernel timings, and the follow-ups listed in
 [`README.md`](README.md) **Roadmap after v0.1.0**.
