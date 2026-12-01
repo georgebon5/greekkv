@@ -9,6 +9,16 @@ discussion path stays one click away.
 
 ## [Unreleased]
 
+### Added
+- **Breakpoint analyzer** in the Recommend tab. Pick one of four
+  axes (context length, min users, max PPL, max decode ms); the
+  component sweeps it across a default range, recomputes the top
+  recommendation per point, and renders a step plot plus a table of
+  breakpoints — points where the winner changes identity. Reasons are
+  classified in upstream order: `feasibility` / `model` / `scheme` /
+  `gpu`. 13 vitest cases pin the extraction logic and the sweep
+  smoke-paths. See [`docs/breakpoints.md`](docs/breakpoints.md).
+
 Tracking M4 Kaggle T4 re-run (Krikri / Meltemi quality cells),
 `triton_fused` kernel timings, and the follow-ups listed in
 [`README.md`](README.md) **Roadmap after v0.1.0**.
