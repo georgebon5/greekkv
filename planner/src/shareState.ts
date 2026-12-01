@@ -19,7 +19,7 @@
 // planner because someone sent a bad link on Slack) is worse than
 // silently losing one field.
 
-export type Tab = "planner" | "compare" | "recommend" | "dashboard";
+export type Tab = "planner" | "compare" | "recommend" | "tokenizer" | "dashboard";
 
 export interface SharedState {
   tab: Tab;
@@ -98,6 +98,7 @@ function applyField(out: SharedState, key: string, raw: string): void {
         raw === "planner" ||
         raw === "compare" ||
         raw === "recommend" ||
+        raw === "tokenizer" ||
         raw === "dashboard"
       ) {
         out.tab = raw;
