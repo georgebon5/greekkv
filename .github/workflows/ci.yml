@@ -43,3 +43,39 @@ jobs:
 
       - name: Pytest
         run: pytest
+
+  planner:
+    name: planner (node 20)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: planner
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: planner/package-lock.json
+
+      - name: Install planner deps
+        run: npm ci
+
+      - name: TypeScript typecheck
+        run: npx tsc --noEmit
+
+      - name: Vitest
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Upload planner bundle as artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: planner-dist
+          path: planner/dist
+          retention-days: 7
