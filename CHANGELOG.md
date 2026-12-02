@@ -9,6 +9,12 @@ discussion path stays one click away.
 
 ## [Unreleased]
 
+Tracking M4 Kaggle T4 re-run (Krikri / Meltemi quality cells),
+`triton_fused` kernel timings, and the follow-ups listed in
+[`README.md`](README.md) **Roadmap after v0.1.0**.
+
+## [0.1.4] — 2026-12-02
+
 ### Added
 - **Breakpoint analyzer** in the Recommend tab. Pick one of four
   axes (context length, min users, max PPL, max decode ms); the
@@ -18,18 +24,6 @@ discussion path stays one click away.
   classified in upstream order: `feasibility` / `model` / `scheme` /
   `gpu`. 13 vitest cases pin the extraction logic and the sweep
   smoke-paths. See [`docs/breakpoints.md`](docs/breakpoints.md).
-
-### Changed
-- **CI now runs the TypeScript side too.** A new `planner` job in
-  `.github/workflows/ci.yml` installs the planner's node modules,
-  runs `tsc --noEmit`, `npm test` (vitest), `npm run build`, and
-  uploads `planner/dist/` as a 7-day artefact. Previously only the
-  Python side was gated by CI; a PR that broke the planner build
-  would have slipped through. Still subject to the account-level
-  Actions lock (ADR-0001) — green locally today via `act` and in
-  every future unlock.
-
-### Added
 - **Custom-model loader** (`--model-config`): both `greekkv-capacity`
   and `greekkv-recommend` accept a local path, URL, or HF repo id
   pointing at a transformer `config.json`. Any HF model — Mistral,
@@ -41,9 +35,18 @@ discussion path stays one click away.
   fill-in heuristic. See
   [`docs/custom_models.md`](docs/custom_models.md).
 
-Tracking M4 Kaggle T4 re-run (Krikri / Meltemi quality cells),
-`triton_fused` kernel timings, and the follow-ups listed in
-[`README.md`](README.md) **Roadmap after v0.1.0**.
+### Changed
+- **CI now runs the TypeScript side too.** A new `planner` job in
+  `.github/workflows/ci.yml` installs the planner's node modules,
+  runs `tsc --noEmit`, `npm test` (vitest), `npm run build`, and
+  uploads `planner/dist/` as a 7-day artefact. Previously only the
+  Python side was gated by CI; a PR that broke the planner build
+  would have slipped through. Still subject to the account-level
+  Actions lock (ADR-0001) — green locally today via `act` and in
+  every future unlock.
+- `test_console_script_entry_point_runs` now skips gracefully when
+  greekkv is not installed in `sys.executable` (system Python outside
+  the project venv) instead of failing with a misleading error.
 
 ## [0.1.3] — 2026-12-01
 
@@ -222,7 +225,8 @@ frozen `SOURCE_DATE_EPOCH` and fails if `docs/RESULTS.md` or
 `planner/public/data.json` diverge. Verified green in a fresh venv as
 of this tag.
 
-[Unreleased]: https://github.com/georgebon5/greekkv/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/georgebon5/greekkv/compare/v0.1.4...HEAD
+[0.1.4]: https://github.com/georgebon5/greekkv/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/georgebon5/greekkv/releases/tag/v0.1.3
 [0.1.2]: https://github.com/georgebon5/greekkv/releases/tag/v0.1.2
 [0.1.1]: https://github.com/georgebon5/greekkv/releases/tag/v0.1.1

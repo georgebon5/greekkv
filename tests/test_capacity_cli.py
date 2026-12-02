@@ -277,6 +277,19 @@ def test_unknown_gpu_fails_fast(capsys):
     assert "imaginary" in str(exc.value) or "unknown" in str(exc.value).lower()
 
 
+def _greekkv_importable_by_current_interpreter() -> bool:
+    """Return True when sys.executable can import greekkv (i.e. it is installed)."""
+    r = subprocess.run(
+        [sys.executable, "-c", "import greekkv"],
+        capture_output=True,
+    )
+    return r.returncode == 0
+
+
+@pytest.mark.skipif(
+    not _greekkv_importable_by_current_interpreter(),
+    reason="greekkv not installed in sys.executable — run from the project venv",
+)
 def test_console_script_entry_point_runs():
     # Smoke-test the installed console script so we catch pyproject regressions.
     repo = Path(__file__).resolve().parents[1]
