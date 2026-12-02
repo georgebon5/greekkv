@@ -339,3 +339,104 @@ def test_console_script_entry_point_runs():
     assert proc.returncode == 0, proc.stderr
     assert "scheme" in proc.stdout
     assert "fp16" in proc.stdout
+
+
+# ---------------------------------------------------------------------------
+# --model-config integration (T54)
+# ---------------------------------------------------------------------------
+
+
+def _write_llama3_config(tmp_path: Path) -> Path:
+    """Write a minimal Llama-3-8B-ish config.json to a temp file."""
+    cfg = {
+        "num_hidden_layers": 32,
+        "num_attention_heads": 32,
+        "num_key_value_heads": 8,
+        "hidden_size": 4096,
+        "head_dim": 128,
+        "vocab_size": 128256,
+        "intermediate_size": 14336,
+        "tie_word_embeddings": False,
+    }
+    p = tmp_path / "config.json"
+    p.write_text(json.dumps(cfg))
+    return p
+
+
+def test_model_config_runs_estimate(capsys, tmp_path):
+    cfg_path = _write_llama3_config(tmp_path)
+    rc = capacity_cli.main(
+        [
+            "--model",
+            "MyLlama3",
+            "--model-config",
+            str(cfg_path),
+            "--vram-gb",
+            "40",
+            "--n-ctx",
+            "1024",
+            "--estimate",
+        ]
+    )
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "fp16" in out
+    assert "int8-kivi" in out
+
+
+def test_model_config_label_appears_in_output(capsys, tmp_path):
+    cfg_path = _write_llama3_config(tmp_path)
+    capacity_cli.main(
+        [
+            "--model",
+            "CustomModel-8B",
+            "--model-config",
+            str(cfg_path),
+            "--vram-gb",
+            "40",
+            "--n-ctx",
+            "1024",
+            "--estimate",
+        ]
+    )
+    out = capsys.readouterr().out
+    assert "CustomModel-8B" in out
+
+
+def test_model_config_missing_file_exits(capsys, tmp_path):
+    with pytest.raises(SystemExit) as exc:
+        capacity_cli.main(
+            [
+                "--model",
+                "Ghost",
+                "--model-config",
+                str(tmp_path / "does-not-exist.json"),
+                "--vram-gb",
+                "40",
+                "--n-ctx",
+                "1024",
+                "--estimate",
+            ]
+        )
+    assert "Ghost" in str(exc.value) or "no such file" in str(exc.value).lower()
+
+
+def test_model_config_json_output_has_rows(capsys, tmp_path):
+    cfg_path = _write_llama3_config(tmp_path)
+    rc = capacity_cli.main(
+        [
+            "--model",
+            "LlamaTest",
+            "--model-config",
+            str(cfg_path),
+            "--vram-gb",
+            "80",
+            "--n-ctx",
+            "1024",
+            "--estimate",
+            "--json",
+        ]
+    )
+    assert rc == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert len(payload["rows"]) == 6  # one row per scheme
