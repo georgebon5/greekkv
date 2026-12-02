@@ -34,6 +34,8 @@ from greekkv.recommend import (
 
 
 def _parse_args(argv: list[str] | None) -> argparse.Namespace:
+    from greekkv import __version__  # noqa: PLC0415
+
     ap = argparse.ArgumentParser(
         prog="greekkv-recommend",
         description=(
@@ -41,6 +43,7 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
             "satisfies your requirements."
         ),
     )
+    ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     ap.add_argument("--users", type=int, required=True, help="Minimum concurrent users")
     ap.add_argument("--n-ctx", type=int, required=True, help="Context length per user")
     ap.add_argument(

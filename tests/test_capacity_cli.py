@@ -15,7 +15,32 @@ from pathlib import Path
 
 import pytest
 
-from greekkv.cli import capacity_cli
+from greekkv.cli import capacity_cli, recommend_cli
+
+# ---------------------------------------------------------------------------
+# --version flag
+# ---------------------------------------------------------------------------
+
+
+def test_capacity_version_flag(capsys):
+    with pytest.raises(SystemExit) as exc:
+        capacity_cli.main(["--version"])
+    assert exc.value.code == 0
+    captured = capsys.readouterr()
+    assert "greekkv-capacity" in captured.out
+    # version is "X.Y.Z" when installed in a venv, "unknown" when running
+    # under a Python that doesn't have the package metadata.
+    assert captured.out.strip().startswith("greekkv-capacity ")
+
+
+def test_recommend_version_flag(capsys):
+    with pytest.raises(SystemExit) as exc:
+        recommend_cli.main(["--version"])
+    assert exc.value.code == 0
+    captured = capsys.readouterr()
+    assert "greekkv-recommend" in captured.out
+    assert captured.out.strip().startswith("greekkv-recommend ")
+
 
 # ---------------------------------------------------------------------------
 # Argument parsing

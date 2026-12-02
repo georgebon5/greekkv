@@ -205,6 +205,8 @@ def _run_grid(
 
 
 def _parse_args(argv: list[str] | None) -> argparse.Namespace:
+    from greekkv import __version__  # noqa: PLC0415
+
     ap = argparse.ArgumentParser(
         prog="greekkv-capacity",
         description=(
@@ -213,6 +215,7 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
             "committed T17/T23 JSONL; --estimate to skip the lookup entirely."
         ),
     )
+    ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     ap.add_argument(
         "--model", required=True, help="Hugging Face model id (see _KNOWN_MODELS for coverage)"
     )

@@ -2,4 +2,5 @@ import greekkv
 
 
 def test_package_imports():
-    assert greekkv.__version__ == "0.0.1"
+    # __version__ is populated from package metadata when installed, "unknown" otherwise.
+    assert isinstance(greekkv.__version__, str) and greekkv.__version__
