@@ -89,6 +89,10 @@ greekkv-capacity --model Qwen/Qwen2.5-0.5B --vram-gb 16 --n-ctx 1024 --all
 
 # Pick a real GPU to see $/user/month:
 greekkv-capacity --model Qwen/Qwen2.5-0.5B --gpu aws.g6.xlarge --n-ctx 1024 --all
+
+# Or any HF model outside the built-in registry via --model-config:
+greekkv-capacity --model Mistral-7B --model-config mistralai/Mistral-7B-v0.1 \
+    --gpu lambda.a100_40 --n-ctx 1024 --estimate
 ```
 
 Flipping `fp16 → int8-kivi` halves the cost per user on every GPU on the registry (~47%, Qwen2.5-0.5B, n_ctx=1024). See [`docs/pricing.md`](docs/pricing.md) for the full table + honesty contract.

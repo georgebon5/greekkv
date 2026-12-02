@@ -29,6 +29,18 @@ discussion path stays one click away.
   Actions lock (ADR-0001) — green locally today via `act` and in
   every future unlock.
 
+### Added
+- **Custom-model loader** (`--model-config`): both `greekkv-capacity`
+  and `greekkv-recommend` accept a local path, URL, or HF repo id
+  pointing at a transformer `config.json`. Any HF model — Mistral,
+  Llama 3, Gemma, a fine-tune of your own — is now usable without
+  editing the hand-reviewed registry. Reuses the existing
+  `arch_from_hf` + `estimate_num_parameters` helpers so numbers line
+  up with the registry's own estimates. 9 new tests cover local
+  loading, missing fields, malformed JSON, and the `num_parameters`
+  fill-in heuristic. See
+  [`docs/custom_models.md`](docs/custom_models.md).
+
 Tracking M4 Kaggle T4 re-run (Krikri / Meltemi quality cells),
 `triton_fused` kernel timings, and the follow-ups listed in
 [`README.md`](README.md) **Roadmap after v0.1.0**.

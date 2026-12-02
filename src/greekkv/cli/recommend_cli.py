@@ -70,6 +70,20 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         default=None,
         help=f"Candidate schemes (default: all). Known: {sorted(ALL_SCHEMES)}",
     )
+    ap.add_argument(
+        "--model-config",
+        nargs=2,
+        action="append",
+        metavar=("LABEL", "PATH_OR_URL"),
+        default=None,
+        help=(
+            "Add a custom model to the search space. Takes two arguments: "
+            "a human label and a path / URL / HF repo id pointing at a "
+            "config.json. Repeat --model-config to add more. When set, the "
+            "search space is restricted to these custom entries (the "
+            "built-in registry is not mixed in)."
+        ),
+    )
     ap.add_argument("--gpu-count", type=int, default=1)
     ap.add_argument("--utilisation", type=float, default=0.70)
     ap.add_argument("--overhead-mb", type=float, default=650.0)
@@ -211,10 +225,24 @@ def main(argv: list[str] | None = None) -> int:
     )
     measurements = list(measurements_index.values())
 
-    # Build the Python-side model registry from the CLI's hard-coded
-    # ArchConfigs. _resolve_cfg exists alongside _KNOWN_MODELS and
-    # already handles the missing-id path for the planner CLI.
-    registry = {model_id: _resolve_cfg(model_id) for model_id in _KNOWN_MODELS}
+    # Build the model registry. By default, use the hand-reviewed
+    # _KNOWN_MODELS. If the caller supplied --model-config entries,
+    # restrict the search space to those — a reader asking "how does
+    # my custom model rank?" wants an answer about that model, not a
+    # mix with the registry.
+    if args.model_config:
+        from greekkv.hf_config_loader import HFConfigError, load_hf_config  # noqa: PLC0415
+
+        registry: dict = {}
+        for label, path_or_url in args.model_config:
+            try:
+                registry[label] = load_hf_config(path_or_url)
+            except HFConfigError as e:
+                raise SystemExit(f"could not load {label!r}: {e}") from e
+        known_set = set(registry)
+    else:
+        registry = {model_id: _resolve_cfg(model_id) for model_id in _KNOWN_MODELS}
+        known_set = set(_KNOWN_MODELS)
 
     try:
         result = recommend(req, measurements=measurements, model_registry=registry)
@@ -223,7 +251,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # Guard against users passing unknown filter ids — silently dropping
     # them is friendly, but tell the reader about it so they can fix a typo.
-    _warn_unknown(req.model_candidates, set(_KNOWN_MODELS), "model")
+    _warn_unknown(req.model_candidates, known_set, "model")
     _warn_unknown(req.gpu_candidates, set(GPU_PRICES), "gpu")
     _warn_unknown(req.scheme_candidates, set(ALL_SCHEMES), "scheme")
 

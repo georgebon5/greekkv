@@ -154,13 +154,26 @@ def _resolve_source(args: argparse.Namespace) -> SourceMode:
     return "measured"  # default is the more informative option
 
 
-def _resolve_cfg(model: str) -> ArchConfig:
+def _resolve_cfg(model: str, model_config: str | None = None) -> ArchConfig:
+    """Resolve a model id to its ArchConfig.
+
+    If ``model_config`` is passed, the HF config.json wins — the ``model``
+    string stays as a human-readable label for the output. Otherwise we
+    fall back to the hand-reviewed ``_KNOWN_MODELS`` registry.
+    """
+    if model_config is not None:
+        from greekkv.hf_config_loader import HFConfigError, load_hf_config  # noqa: PLC0415
+
+        try:
+            return load_hf_config(model_config)
+        except HFConfigError as e:
+            raise SystemExit(f"could not load model config: {e}") from e
     if model in _KNOWN_MODELS:
         return _KNOWN_MODELS[model]
     raise SystemExit(
         f"unknown model {model!r}. Known: {sorted(_KNOWN_MODELS)}. "
-        "To add a new model, extend _KNOWN_MODELS in capacity_cli.py "
-        "(or supply the ArchConfig fields on the capacity() call directly)."
+        "To add a new model, either extend _KNOWN_MODELS in capacity_cli.py, "
+        "or pass --model-config <path-or-url> pointing at a HF config.json."
     )
 
 
@@ -202,6 +215,15 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     )
     ap.add_argument(
         "--model", required=True, help="Hugging Face model id (see _KNOWN_MODELS for coverage)"
+    )
+    ap.add_argument(
+        "--model-config",
+        default=None,
+        help=(
+            "Optional local path / URL / HF repo id pointing at a config.json. "
+            "When set, overrides the built-in registry so any transformer "
+            "config is usable."
+        ),
     )
     ap.add_argument(
         "--vram-gb",
@@ -270,7 +292,7 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv)
-    cfg = _resolve_cfg(args.model)
+    cfg = _resolve_cfg(args.model, model_config=args.model_config)
 
     try:
         gpu_price = gpu(args.gpu) if args.gpu else None
