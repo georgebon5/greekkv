@@ -56,7 +56,7 @@ git clone https://github.com/georgebon5/greekkv.git && cd greekkv
 python -m venv .venv && source .venv/bin/activate
 make install        # pip install -e ".[dev]"  — CPU wheels, ~2 GB
 make reproduce      # regenerates figures + docs/RESULTS.md + planner/public/data.json
-make check          # ruff + format + pytest (365 tests, ~40s on CPU)
+make check          # ruff + format + pytest (369 tests, ~40s on CPU)
 ```
 
 Everything under `results/` is already committed, so `make reproduce` never calls a model — it only re-plots the figures and regenerates the aggregated report + planner data file from the JSONL. No GPU, no internet after `pip install`, no accounts. Python 3.10–3.13 supported.
