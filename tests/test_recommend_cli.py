@@ -8,10 +8,29 @@ function is covered separately in ``test_recommend.py``.
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
 from greekkv.cli import recommend_cli
+
+
+def _write_mini_config(tmp_path: Path, label: str = "MiniModel") -> Path:
+    """Write a minimal valid HF config.json."""
+    cfg = {
+        "num_hidden_layers": 4,
+        "num_attention_heads": 8,
+        "num_key_value_heads": 4,
+        "hidden_size": 512,
+        "head_dim": 64,
+        "vocab_size": 32000,
+        "intermediate_size": 1024,
+        "tie_word_embeddings": False,
+    }
+    p = tmp_path / f"{label}_config.json"
+    p.write_text(json.dumps(cfg))
+    return p
+
 
 # Minimal valid argv — small users + n_ctx keeps the run fast.
 _BASE = ["--users", "10", "--n-ctx", "256"]
@@ -143,3 +162,55 @@ def test_unknown_scheme_raises(capsys):
     with pytest.raises(SystemExit) as exc:
         recommend_cli.main([*_BASE, "--schemes", "fp16", "not-a-scheme"])
     assert "not-a-scheme" in str(exc.value)
+
+
+# ---------------------------------------------------------------------------
+# --model-config integration (T56)
+# ---------------------------------------------------------------------------
+
+
+def test_model_config_runs_and_returns_zero(capsys, tmp_path):
+    cfg = _write_mini_config(tmp_path)
+    rc = recommend_cli.main([*_BASE, "--model-config", "MiniModel", str(cfg), "--json"])
+    assert rc == 0
+
+
+def test_model_config_restricts_registry_to_custom(capsys, tmp_path):
+    # When --model-config is set, only that model appears — built-in registry
+    # (Qwen2.5-0.5B, Krikri-8B, …) must NOT appear in the output.
+    cfg = _write_mini_config(tmp_path, "MyCustom")
+    recommend_cli.main([*_BASE, "--model-config", "MyCustom", str(cfg), "--json"])
+    payload = json.loads(capsys.readouterr().out)
+    all_rows = payload["accepted"] + payload["rejected"]
+    model_ids = {r["model_id"] for r in all_rows}
+    assert model_ids == {"MyCustom"}
+    assert "Qwen/Qwen2.5-0.5B" not in model_ids
+
+
+def test_model_config_multiple_entries(capsys, tmp_path):
+    cfg_a = _write_mini_config(tmp_path, "ModelA")
+    cfg_b = _write_mini_config(tmp_path, "ModelB")
+    recommend_cli.main(
+        [
+            *_BASE,
+            "--model-config",
+            "ModelA",
+            str(cfg_a),
+            "--model-config",
+            "ModelB",
+            str(cfg_b),
+            "--json",
+        ]
+    )
+    payload = json.loads(capsys.readouterr().out)
+    all_rows = payload["accepted"] + payload["rejected"]
+    model_ids = {r["model_id"] for r in all_rows}
+    assert "ModelA" in model_ids
+    assert "ModelB" in model_ids
+    assert "Qwen/Qwen2.5-0.5B" not in model_ids
+
+
+def test_model_config_missing_file_exits(capsys, tmp_path):
+    with pytest.raises(SystemExit) as exc:
+        recommend_cli.main([*_BASE, "--model-config", "Ghost", str(tmp_path / "nope.json")])
+    assert "Ghost" in str(exc.value) or "no such file" in str(exc.value).lower()
