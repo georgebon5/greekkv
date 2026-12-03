@@ -11,7 +11,33 @@ discussion path stays one click away.
 
 Tracking M4 Kaggle T4 re-run (Krikri / Meltemi quality cells),
 `triton_fused` kernel timings, and the follow-ups listed in
-[`README.md`](README.md) **Roadmap after v0.1.0**.
+[`README.md`](README.md) **Roadmap after v0.1.4**.
+
+## [0.1.5] — 2026-12-03
+
+### Added
+- **`--version` flag** on both `greekkv-capacity` and `greekkv-recommend`.
+  Running either CLI with `--version` now prints `greekkv-X Y.Z` and exits
+  cleanly. `greekkv.__version__` is populated from package metadata via
+  `importlib.metadata` with `"unknown"` fallback when the package is not
+  installed.
+- **`greekkv-recommend` CLI tests** (14 cases): argument parsing,
+  table rendering, `--json` output, `--top`, `--show-rejected`, scheme
+  filter, GPU warning, and unknown-scheme error path.
+- **`--model-config` CLI integration tests** for both CLIs (4 cases each):
+  runs with a tmp `config.json`, registry isolation (custom-only, no
+  built-in bleed), multiple `--model-config` entries, and missing-file
+  error path.
+
+### Changed
+- **CI Python matrix** extended from `["3.10", "3.11"]` to
+  `["3.10", "3.11", "3.12"]`. The project already runs clean on 3.13
+  locally; 3.12 closes the gap in formal CI coverage.
+- **PyPI classifiers** now list Python 3.12 and 3.13 alongside 3.10/3.11.
+- **`test_console_script_entry_point_runs`** skips gracefully (instead of
+  failing) when greekkv is not installed in `sys.executable`.
+- **README** synced: v0.1.4 status, M6 ✅, 5 tabs, Python 3.10–3.13,
+  test count, roadmap updated to reflect completed tasks.
 
 ## [0.1.4] — 2026-12-02
 
@@ -225,7 +251,8 @@ frozen `SOURCE_DATE_EPOCH` and fails if `docs/RESULTS.md` or
 `planner/public/data.json` diverge. Verified green in a fresh venv as
 of this tag.
 
-[Unreleased]: https://github.com/georgebon5/greekkv/compare/v0.1.4...HEAD
+[Unreleased]: https://github.com/georgebon5/greekkv/compare/v0.1.5...HEAD
+[0.1.5]: https://github.com/georgebon5/greekkv/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/georgebon5/greekkv/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/georgebon5/greekkv/releases/tag/v0.1.3
 [0.1.2]: https://github.com/georgebon5/greekkv/releases/tag/v0.1.2
