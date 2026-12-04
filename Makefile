@@ -1,4 +1,4 @@
-.PHONY: help install check lint fmt test clean reproduce verify-reproduce release report-pdf deploy-pages deploy-pages-dry
+.PHONY: help install check lint fmt test planner-check clean reproduce verify-reproduce release report-pdf deploy-pages deploy-pages-dry
 
 PY ?= python3
 # Frozen epoch used by verify-reproduce. Any valid Unix timestamp works;
@@ -9,10 +9,11 @@ SOURCE_DATE_EPOCH ?= 1794700800
 help:
 	@echo "greekkv dev targets:"
 	@echo "  install            install package + dev deps in current env"
-	@echo "  check              run everything CI runs (lint + format + tests)"
+	@echo "  check              run everything CI runs (lint + format + pytest + vitest)"
 	@echo "  lint               ruff check"
 	@echo "  fmt                ruff format (writes files)"
 	@echo "  test               pytest"
+	@echo "  planner-check      vitest run (skips gracefully if npm not found)"
 	@echo "  reproduce          regenerate figures + docs/RESULTS.md from committed results"
 	@echo "  verify-reproduce   run reproduce twice and fail if output drifts"
 	@echo "  release            pre-flight: pyproject/CHANGELOG/notes in sync + idempotent"
@@ -25,7 +26,7 @@ install:
 	$(PY) -m pip install --upgrade pip
 	$(PY) -m pip install -e ".[dev]"
 
-check: lint test
+check: lint test planner-check
 	ruff format --check .
 
 lint:
@@ -37,6 +38,10 @@ fmt:
 
 test:
 	pytest
+
+planner-check:
+	@command -v npm >/dev/null 2>&1 || { echo "npm not found — skipping planner tests"; exit 0; }
+	cd planner && npm test
 
 reproduce:
 	$(PY) experiments/plot_kv_cost.py
