@@ -3,11 +3,18 @@
 from __future__ import annotations
 
 import json
+import urllib.error
 from pathlib import Path
+from unittest.mock import MagicMock, patch
 
 import pytest
 
-from greekkv.hf_config_loader import HFConfigError, flatten_to_dict, load_hf_config
+from greekkv.hf_config_loader import (
+    HF_RESOLVE_TEMPLATE,
+    HFConfigError,
+    flatten_to_dict,
+    load_hf_config,
+)
 
 # ---------------------------------------------------------------------------
 # Local file path resolution
@@ -98,6 +105,73 @@ def test_raises_when_root_is_not_object(tmp_path: Path) -> None:
     p.write_text(json.dumps([1, 2, 3]))
     with pytest.raises(HFConfigError, match="object"):
         load_hf_config(p)
+
+
+# ---------------------------------------------------------------------------
+# URL / HF repo-id path (mocked — no network calls in tests)
+# ---------------------------------------------------------------------------
+
+
+def _mock_urlopen(body: dict):
+    """Return a context-manager mock for urllib.request.urlopen."""
+    payload = json.dumps(body).encode()
+    resp = MagicMock()
+    resp.status = 200
+    resp.read.return_value = payload
+    resp.__enter__ = lambda s: s
+    resp.__exit__ = MagicMock(return_value=False)
+    return resp
+
+
+def test_loads_from_https_url() -> None:
+    with patch("urllib.request.urlopen", return_value=_mock_urlopen(_llama3_like_config())):
+        cfg = load_hf_config("https://example.com/config.json")
+    assert cfg.num_hidden_layers == 32
+    assert cfg.hidden_size == 4096
+
+
+def test_https_url_raises_on_non_200() -> None:
+    resp = _mock_urlopen(_llama3_like_config())
+    resp.status = 404
+    with (
+        patch("urllib.request.urlopen", return_value=resp),
+        pytest.raises(HFConfigError, match="404"),
+    ):
+        load_hf_config("https://example.com/missing.json")
+
+
+def test_https_url_raises_on_network_error() -> None:
+    with (
+        patch(
+            "urllib.request.urlopen",
+            side_effect=urllib.error.URLError("connection refused"),
+        ),
+        pytest.raises(HFConfigError, match="could not fetch"),
+    ):
+        load_hf_config("https://example.com/config.json")
+
+
+def test_hf_repo_id_resolves_to_hf_url() -> None:
+    repo = "meta-llama/Meta-Llama-3-8B"
+    expected_url = HF_RESOLVE_TEMPLATE.format(repo=repo)
+    captured_urls: list[str] = []
+
+    def _fake_urlopen(url, timeout=10):
+        captured_urls.append(url)
+        return _mock_urlopen(_llama3_like_config())
+
+    with patch("urllib.request.urlopen", side_effect=_fake_urlopen):
+        load_hf_config(repo)
+
+    assert len(captured_urls) == 1
+    assert captured_urls[0] == expected_url
+
+
+def test_hf_repo_id_config_fields_populated() -> None:
+    with patch("urllib.request.urlopen", return_value=_mock_urlopen(_llama3_like_config())):
+        cfg = load_hf_config("mistralai/Mistral-7B-v0.1")
+    assert cfg.num_hidden_layers == 32
+    assert cfg.num_parameters is not None
 
 
 # ---------------------------------------------------------------------------
