@@ -222,6 +222,62 @@ def test_per_token_padded_tail_roundtrips_shape():
 
 
 # ---------------------------------------------------------------------------
+# Asymmetric quantization paths (symmetric=False)
+# ---------------------------------------------------------------------------
+
+
+def test_per_channel_asymmetric_roundtrips_shape():
+    x = torch.randn(1, 2, 4, 16, dtype=torch.float32)
+    y = _fake_quant_per_channel(x, bits=8, group_size=4, symmetric=False)
+    assert y.shape == x.shape
+
+
+def test_per_channel_asymmetric_reconstruction_error_small():
+    # 8-bit asymmetric quantization should reconstruct close to original.
+    x = torch.randn(1, 2, 8, 16, dtype=torch.float32)
+    y = _fake_quant_per_channel(x, bits=8, group_size=4, symmetric=False)
+    assert (y - x).abs().mean() < 0.05
+
+
+def test_per_channel_asymmetric_output_finite():
+    x = torch.randn(1, 2, 4, 8, dtype=torch.float32)
+    y = _fake_quant_per_channel(x, bits=4, group_size=4, symmetric=False)
+    assert torch.isfinite(y).all()
+
+
+def test_per_token_asymmetric_roundtrips_shape():
+    x = torch.randn(1, 2, 8, 16, dtype=torch.float32)
+    y = _fake_quant_per_token(x, bits=8, group_size=4, symmetric=False)
+    assert y.shape == x.shape
+
+
+def test_per_token_asymmetric_reconstruction_error_small():
+    x = torch.randn(1, 2, 8, 16, dtype=torch.float32)
+    y = _fake_quant_per_token(x, bits=8, group_size=4, symmetric=False)
+    assert (y - x).abs().mean() < 0.05
+
+
+def test_per_token_asymmetric_output_finite():
+    x = torch.randn(1, 2, 4, 8, dtype=torch.float32)
+    y = _fake_quant_per_token(x, bits=4, group_size=4, symmetric=False)
+    assert torch.isfinite(y).all()
+
+
+def test_per_channel_asymmetric_padded_tail_shape():
+    # head_dim 10 not divisible by group_size 4
+    x = torch.randn(1, 2, 3, 10, dtype=torch.float32)
+    y = _fake_quant_per_channel(x, bits=8, group_size=4, symmetric=False)
+    assert y.shape == x.shape
+
+
+def test_per_token_asymmetric_padded_tail_shape():
+    # seq_len 5 not divisible by group_size 2
+    x = torch.randn(1, 2, 5, 8, dtype=torch.float32)
+    y = _fake_quant_per_token(x, bits=8, group_size=2, symmetric=False)
+    assert y.shape == x.shape
+
+
+# ---------------------------------------------------------------------------
 # Integration: real tiny HF model forward pass
 # ---------------------------------------------------------------------------
 
