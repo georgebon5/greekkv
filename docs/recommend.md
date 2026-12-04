@@ -89,8 +89,22 @@ The Recommend tab in the planner shows the same output:
 - **Soft constraints default to lenient.** If you did not measure the cell, we do not reject it. The alternative — drop every unmeasured cell on quality — would make Krikri and Meltemi disappear from the Recommend output completely, which defeats the point of the tool.
 - **Result is deterministic.** Same inputs → same output. CI pins this with regression tests in both languages.
 
+## Breakpoint analyzer
+
+Scroll below the Accepted / Rejected tables in the web UI to find the **breakpoint analyzer**. It answers: *at exactly what value of one axis does the top recommendation change?*
+
+Pick a sweep axis — context length, min users, max PPL, or max decode ms — and the component sweeps it across a sensible default range, recomputes the top recommendation at each point, and renders:
+
+- a **step plot** where each plateau is one winning `(model, scheme, GPU)` combination,
+- a **breakpoint table** that lists every flip point with the reason it flipped (`feasibility` / `model` / `scheme` / `gpu`).
+
+This is purely a web UI feature — the CLI does not have an equivalent flag yet.
+
+See [`docs/breakpoints.md`](breakpoints.md) for the full specification.
+
 ## Related
 
 - [`docs/capacity.md`](capacity.md) — the capacity formula the recommender calls
 - [`docs/pricing.md`](pricing.md) — the GPU price registry
 - [`docs/compare.md`](compare.md) — descriptive side-by-side view (model comparison)
+- [`docs/breakpoints.md`](breakpoints.md) — breakpoint analyzer specification
