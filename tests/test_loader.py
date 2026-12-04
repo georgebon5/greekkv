@@ -205,3 +205,98 @@ def test_load_model_int4_without_bitsandbytes_raises_module_not_found():
             load_model(spec)
     else:
         pytest.skip("bitsandbytes is installed — cannot exercise missing-dep path")
+
+
+# ---------------------------------------------------------------------------
+# resolve_device — CUDA and MPS branches (monkeypatched)
+# ---------------------------------------------------------------------------
+
+
+def test_resolve_device_auto_returns_cuda_when_available(monkeypatch):
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    assert resolve_device("auto") == "cuda"
+
+
+def test_resolve_device_auto_returns_mps_when_cuda_absent(monkeypatch):
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    if getattr(torch.backends, "mps", None) is None:
+        pytest.skip("torch.backends.mps not present on this platform")
+    monkeypatch.setattr(torch.backends.mps, "is_available", lambda: True)
+    assert resolve_device("auto") == "mps"
+
+
+# ---------------------------------------------------------------------------
+# _build_from_pretrained_kwargs — dtype and option branches
+# ---------------------------------------------------------------------------
+
+
+def test_build_kwargs_fp16_sets_dtype():
+    from greekkv.eval.loader import _build_from_pretrained_kwargs  # noqa: PLC0415
+
+    spec = LoadSpec(name="x", dtype="fp16")
+    kw = _build_from_pretrained_kwargs(spec, device="cpu")
+    assert kw.get("dtype") == torch.float16
+
+
+def test_build_kwargs_bf16_sets_dtype():
+    from greekkv.eval.loader import _build_from_pretrained_kwargs  # noqa: PLC0415
+
+    spec = LoadSpec(name="x", dtype="bf16")
+    kw = _build_from_pretrained_kwargs(spec, device="cpu")
+    assert kw.get("dtype") == torch.bfloat16
+
+
+def test_build_kwargs_trust_remote_code():
+    from greekkv.eval.loader import _build_from_pretrained_kwargs  # noqa: PLC0415
+
+    spec = LoadSpec(name="x", dtype="fp32", trust_remote_code=True)
+    kw = _build_from_pretrained_kwargs(spec, device="cpu")
+    assert kw.get("trust_remote_code") is True
+
+
+def test_build_kwargs_non_cpu_device_adds_device_map():
+    from greekkv.eval.loader import _build_from_pretrained_kwargs  # noqa: PLC0415
+
+    spec = LoadSpec(name="x", dtype="fp16")
+    kw = _build_from_pretrained_kwargs(spec, device="cuda")
+    assert kw.get("device_map") == "cuda"
+
+
+def test_build_kwargs_cpu_device_no_device_map():
+    from greekkv.eval.loader import _build_from_pretrained_kwargs  # noqa: PLC0415
+
+    spec = LoadSpec(name="x", dtype="fp16")
+    kw = _build_from_pretrained_kwargs(spec, device="cpu")
+    assert "device_map" not in kw
+
+
+# ---------------------------------------------------------------------------
+# _ensure_num_parameters
+# ---------------------------------------------------------------------------
+
+
+def test_ensure_num_parameters_passes_through_when_already_set():
+    from greekkv.eval.loader import _ensure_num_parameters  # noqa: PLC0415
+
+    cfg = ArchConfig(
+        num_hidden_layers=4,
+        num_attention_heads=4,
+        num_key_value_heads=4,
+        hidden_size=64,
+        num_parameters=12_345_678,
+    )
+    result = _ensure_num_parameters(cfg, "test-model")
+    assert result.num_parameters == 12_345_678
+
+
+def test_ensure_num_parameters_raises_on_missing_vocab():
+    from greekkv.eval.loader import _ensure_num_parameters  # noqa: PLC0415
+
+    cfg = ArchConfig(
+        num_hidden_layers=4,
+        num_attention_heads=4,
+        num_key_value_heads=4,
+        hidden_size=64,
+    )
+    with pytest.raises(ValueError, match="cannot estimate"):
+        _ensure_num_parameters(cfg, "mystery-model")
