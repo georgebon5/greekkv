@@ -13,6 +13,29 @@ Tracking M4 Kaggle T4 re-run (Krikri / Meltemi quality cells),
 `triton_fused` kernel timings, and the follow-ups listed in
 [`README.md`](README.md) **Roadmap after v0.1.4**.
 
+## [0.1.6] — 2026-12-03
+
+### Added
+- **5 mocked tests for `hf_config_loader`** (T58): URL and HF repo-id
+  load paths are now integration-tested without network calls via
+  `unittest.mock.patch("urllib.request.urlopen")`. Covers 200/non-200
+  responses, `URLError`, and repo-id → URL resolution.
+
+### Changed
+- **`make check` runs vitest** (T59): a new `planner-check` target wires
+  `cd planner && npm test` into the `check` gate; skips gracefully when
+  npm is absent. The 140 TypeScript tests are now part of every local
+  CI run.
+- **`docs/recommend.md`** (T60): documents the breakpoint analyzer
+  section — step plot, breakpoint table, and design rationale.
+- **`make release` importability guard** (T61): the release target now
+  errors early with a clear message when `greekkv` is not importable
+  (e.g. venv not activated), rather than producing a confusing traceback.
+- **`docs/capacity.md`**: adds `--model-config` CLI examples to the
+  Known models section, removes stale `as of 2026-11` timestamp, and
+  corrects test count to 43.
+- **`docs/DECISIONS.md`**: CI matrix reference updated to include 3.12.
+
 ## [0.1.5] — 2026-12-03
 
 ### Added
@@ -251,7 +274,8 @@ frozen `SOURCE_DATE_EPOCH` and fails if `docs/RESULTS.md` or
 `planner/public/data.json` diverge. Verified green in a fresh venv as
 of this tag.
 
-[Unreleased]: https://github.com/georgebon5/greekkv/compare/v0.1.5...HEAD
+[Unreleased]: https://github.com/georgebon5/greekkv/compare/v0.1.6...HEAD
+[0.1.6]: https://github.com/georgebon5/greekkv/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/georgebon5/greekkv/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/georgebon5/greekkv/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/georgebon5/greekkv/releases/tag/v0.1.3

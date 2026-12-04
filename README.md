@@ -11,7 +11,7 @@
 
 > **Headline question.** At fixed GPU memory, how many more concurrent users can a Greek LLM serve if the KV cache is quantized to INT8 / INT4, and what does that cost in Greek-language quality?
 
-Status: **v0.1.4** — all milestones complete. The capacity model, planner UI, and dashboard are live today.
+Status: **v0.1.6** — all milestones complete. The capacity model, planner UI, and dashboard are live today.
 
 ## Headline results (`Qwen/Qwen2.5-0.5B`, 16 GiB VRAM)
 
@@ -56,12 +56,12 @@ git clone https://github.com/georgebon5/greekkv.git && cd greekkv
 python -m venv .venv && source .venv/bin/activate
 make install        # pip install -e ".[dev]"  — CPU wheels, ~2 GB
 make reproduce      # regenerates figures + docs/RESULTS.md + planner/public/data.json
-make check          # ruff + format + pytest (374) + vitest (140), ~45s on CPU
+make check          # ruff + format + pytest (375) + vitest (140), ~45s on CPU
 ```
 
 Everything under `results/` is already committed, so `make reproduce` never calls a model — it only re-plots the figures and regenerates the aggregated report + planner data file from the JSONL. No GPU, no internet after `pip install`, no accounts. Python 3.10–3.13 supported.
 
-**Determinism check.** `make verify-reproduce` runs the pipeline twice with a frozen `SOURCE_DATE_EPOCH` and fails if `docs/RESULTS.md` or `planner/public/data.json` diverge between the two passes. Verified locally in a fresh venv as of v0.1.4:
+**Determinism check.** `make verify-reproduce` runs the pipeline twice with a frozen `SOURCE_DATE_EPOCH` and fails if `docs/RESULTS.md` or `planner/public/data.json` diverge between the two passes. Verified locally in a fresh venv as of v0.1.6:
 
 ```
 → first pass (SOURCE_DATE_EPOCH=1794700800)
@@ -131,6 +131,8 @@ Standalone write-up walking through the claims, the method, and the pitfalls:
 - **M4 Kaggle T4 re-run**: extend every measured table to Krikri-8B and Meltemi-7B at the same (scheme × n_ctx) grid, plus add the Triton `triton_fused` row to `docs/kernel_bench.md`. Requires a T4 GPU session.
 - **Throughput sweep (T27, scaffolded)**: batch=1 vs batch=16 on T4 — closes the last gap in the systems story. The harness is in `greekkv.systems.throughput`; only the T4 numbers are missing.
 - **Longer context grid**: quality and latency cells past n_ctx=1024 are currently blank for all models. Collecting them would validate the closed-form capacity extrapolation.
+
+(v0.1.6 adds mocked URL tests for `hf_config_loader`, vitest gated in `make check`, `make release` importability guard, and doc fixes — no new measurements.)
 
 ## Contributing
 
