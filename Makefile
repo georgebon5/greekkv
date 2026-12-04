@@ -72,6 +72,8 @@ verify-reproduce:
 # all point at the same version. The release.yml workflow is what
 # actually creates the GitHub release once the tag is pushed.
 release:
+	@$(PY) -c "import greekkv" 2>/dev/null \
+		|| { echo "✗ greekkv not importable by $(PY) — run 'make install' or activate the venv first"; exit 1; }
 	@VER=$$(grep -E '^version = ' pyproject.toml | head -1 | sed -E 's/.*"([^"]+)".*/\1/'); \
 	echo "detected version: $$VER"; \
 	grep -q "\"version\": \"$$VER\"" planner/package.json \
