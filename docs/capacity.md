@@ -60,7 +60,7 @@ greekkv-capacity --model Qwen/Qwen2.5-0.5B --vram-gb 16 --n-ctx 1024 --all
 greekkv-capacity --model Qwen/Qwen2.5-0.5B --vram-gb 16 --n-ctx 1024 --json
 ```
 
-### Known models (as of 2026-11)
+### Known models
 
 - `Qwen/Qwen2.5-0.5B` — the only one with a committed measurement grid
   (T17 / T23). Works with `--measured`.
@@ -68,7 +68,20 @@ greekkv-capacity --model Qwen/Qwen2.5-0.5B --vram-gb 16 --n-ctx 1024 --json
 - `ilsp/Llama-Krikri-8B-Instruct`
 - `ilsp/Meltemi-7B-Instruct-v1.5`
 
-To add a model, extend `_KNOWN_MODELS` in
+To add a model without touching the source, pass `--model-config`:
+
+```bash
+# Local config.json
+greekkv-capacity --model my-model --model-config /path/to/config.json \
+    --vram-gb 16 --n-ctx 1024 --estimate
+
+# Any HF repo (fetched once, no local clone needed)
+greekkv-capacity --model mistralai/Mistral-7B-v0.1 \
+    --model-config mistralai/Mistral-7B-v0.1 \
+    --vram-gb 16 --n-ctx 1024 --estimate
+```
+
+To add a model permanently, extend `_KNOWN_MODELS` in
 `src/greekkv/cli/capacity_cli.py` (an `ArchConfig` with
 `num_parameters` is enough; the rest is for the KV formula).
 
@@ -126,6 +139,6 @@ Reading this row by row:
 - Measurement resolver: `src/greekkv/memory/measured.py`
 - CLI: `src/greekkv/cli/capacity_cli.py`
 - Tests: `tests/test_capacity.py`, `tests/test_measured.py`,
-  `tests/test_capacity_cli.py` (32 cases total)
+  `tests/test_capacity_cli.py` (43 cases total)
 - Related docs: `docs/kv_cost.md` (T07/T08), `docs/perplexity.md` (T17),
   `docs/systems_profile.md` (T23)

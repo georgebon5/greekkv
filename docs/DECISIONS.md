@@ -10,7 +10,7 @@ Short, dated, decision-focused notes. Each entry: context → decision → conse
 **Status:** Accepted (bootstrap exception)
 
 ### Context
-The T02 PR introduces `.github/workflows/ci.yml` with a Python 3.10/3.11 matrix,
+The T02 PR introduces `.github/workflows/ci.yml` with a Python 3.10/3.11/3.12 matrix,
 ruff lint, ruff format check, and pytest. The workflow file is correct and all
 checks pass locally.
 
