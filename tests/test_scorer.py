@@ -117,6 +117,25 @@ def test_zero_eviction_cache_destroys_quality():
     assert destroyer.nll_mean > baseline.nll_mean
 
 
+def test_score_result_zero_tokens_nll_mean_is_nan():
+    r = ScoreResult(nll_sum=0.0, nll_per_token=[], n_tokens=0)
+    import math  # noqa: PLC0415
+
+    assert math.isnan(r.nll_mean)
+
+
+def test_score_against_cache_returns_logits_when_flag_set():
+    model, tok = _try_load_mistral()
+    device = next(model.parameters()).device
+    ctx_ids = tok.encode(CTX, add_special_tokens=True, return_tensors="pt").to(device)
+    cont_ids = tok.encode(CONT, add_special_tokens=False, return_tensors="pt").to(device)
+    result = _score_against_cache(model, ctx_ids, cont_ids, DynamicCache(), return_logits=True)
+    assert isinstance(result, tuple) and len(result) == 2
+    res, logits = result
+    assert isinstance(res, ScoreResult)
+    assert logits.shape[0] == cont_ids.shape[-1]
+
+
 def test_int4_fakequant_perturbs_logits_vs_fp16():
     """INT4 FakeQuant should visibly change the per-token NLLs vs FP16 (not
     necessarily worse — this is a tiny-random model with uninformative weights

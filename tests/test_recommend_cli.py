@@ -214,3 +214,21 @@ def test_model_config_missing_file_exits(capsys, tmp_path):
     with pytest.raises(SystemExit) as exc:
         recommend_cli.main([*_BASE, "--model-config", "Ghost", str(tmp_path / "nope.json")])
     assert "Ghost" in str(exc.value) or "no such file" in str(exc.value).lower()
+
+
+# ---------------------------------------------------------------------------
+# --max-decode-ms and no-feasible-config paths
+# ---------------------------------------------------------------------------
+
+
+def test_max_decode_ms_appears_in_summary_line(capsys):
+    recommend_cli.main([*_BASE, "--max-decode-ms", "10.0"])
+    out = capsys.readouterr().out
+    assert "max_decode_ms" in out or "10.0" in out
+
+
+def test_no_feasible_config_prints_message(capsys):
+    # min_concurrent_users=10^9 makes every config infeasible.
+    recommend_cli.main(["--users", "1000000000", "--n-ctx", "1024"])
+    out = capsys.readouterr().out
+    assert "No feasible" in out

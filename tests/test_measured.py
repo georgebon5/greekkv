@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from greekkv.memory import (
     DEFAULT_PERPLEXITY_JSONL,
     DEFAULT_PROFILE_JSONL,
@@ -95,3 +97,41 @@ def test_default_paths_exist_or_are_tolerated():
     # are declared relative so future refactors don't silently absolutise.
     assert not DEFAULT_PERPLEXITY_JSONL.is_absolute()
     assert not DEFAULT_PROFILE_JSONL.is_absolute()
+
+
+def test_load_measurements_skips_ppl_rows_without_n_ctx(tmp_path):
+    # Rows missing "n_ctx" in metrics must be silently skipped (no key error).
+    ppl = tmp_path / "ppl.jsonl"
+    _write_jsonl(
+        ppl,
+        [
+            # row without n_ctx — must be ignored
+            {"model": "Qwen/x", "scheme": "fp16", "metrics": {"perplexity": 4.0}},
+            # valid row
+            {"model": "Qwen/x", "scheme": "fp16", "metrics": {"n_ctx": 256, "perplexity": 3.9}},
+        ],
+    )
+    idx = load_measurements(perplexity_jsonl=ppl)
+    m = pick(idx, "Qwen/x", "fp16", 256)
+    assert m is not None and m.perplexity == pytest.approx(3.9)
+
+
+def test_load_measurements_skips_profile_rows_without_n_ctx(tmp_path):
+    ppl = tmp_path / "ppl.jsonl"
+    prof = tmp_path / "prof.jsonl"
+    _write_jsonl(
+        ppl, [{"model": "M", "scheme": "fp16", "metrics": {"n_ctx": 256, "perplexity": 5.0}}]
+    )
+    _write_jsonl(
+        prof,
+        [
+            # no n_ctx — must be skipped
+            {"model": "M", "scheme": "fp16", "metrics": {"decode_ms_per_token": 10.0}},
+        ],
+    )
+    idx = load_measurements(perplexity_jsonl=ppl, profile_jsonl=prof)
+    m = pick(idx, "M", "fp16", 256)
+    # perplexity exists but decode_ms stays None (profile row was skipped)
+    assert m is not None
+    assert m.perplexity == pytest.approx(5.0)
+    assert m.decode_ms_per_token is None

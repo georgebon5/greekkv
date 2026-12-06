@@ -440,3 +440,14 @@ def test_model_config_json_output_has_rows(capsys, tmp_path):
     assert rc == 0
     payload = json.loads(capsys.readouterr().out)
     assert len(payload["rows"]) == 6  # one row per scheme
+
+
+# ---------------------------------------------------------------------------
+# _fmt_cost helper
+# ---------------------------------------------------------------------------
+
+
+def test_format_cost_infinity_renders_as_symbol():
+    from greekkv.cli.capacity_cli import _format_cost  # noqa: PLC0415
+
+    assert _format_cost(float("inf")) == "∞"

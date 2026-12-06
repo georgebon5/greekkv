@@ -244,3 +244,14 @@ def test_quantize_rejects_integer_tensor():
 def test_quantize_rejects_out_of_range_axis():
     with pytest.raises(ValueError, match="axis"):
         quantize(_rand((2, 32)), bits=8, group_size=4, axis=2)
+
+
+def test_quantized_tensor_bits_property():
+    qt = quantize(_rand((2, 32)), bits=8, group_size=8)
+    assert qt.bits == 8
+
+
+def test_unpack_int4_rejects_non_uint8_input():
+    packed_wrong_dtype = torch.zeros(4, dtype=torch.int16)
+    with pytest.raises(TypeError, match="uint8"):
+        unpack_int4(packed_wrong_dtype, n_values=8)

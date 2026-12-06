@@ -210,3 +210,34 @@ def test_int8_family_wins_with_sensible_quality_floor():
     )
     assert r.accepted
     assert r.accepted[0].scheme in ("int8-kivi", "int8-fakequant")
+
+
+def test_unknown_model_id_is_silently_skipped():
+    reg = _registry()
+    reg["unknown/model-99b"] = None  # type: ignore[assignment]
+    r = recommend(
+        Requirements(
+            min_concurrent_users=100,
+            n_ctx=1024,
+            model_candidates=(QWEN, "unknown/model-99b"),
+            gpu_candidates=("aws.g6.xlarge",),
+        ),
+        model_registry=reg,
+    )
+    # unknown model is skipped — only QWEN rows appear
+    assert all(c.model_id == QWEN for c in r.accepted)
+
+
+def test_not_enough_vram_produces_rejection():
+    # n_ctx=131072 on a 24-GiB GPU forces fp16 Krikri-8B to 0 users (weights
+    # + KV budget exhausted), so rejected_by="not_enough_vram" must appear.
+    r = recommend(
+        Requirements(
+            min_concurrent_users=1,
+            n_ctx=131072,
+            model_candidates=("ilsp/Llama-Krikri-8B-Instruct",),
+            gpu_candidates=("aws.g6.xlarge",),
+        ),
+        model_registry=_registry(),
+    )
+    assert any(c.rejected_by == "not_enough_vram" for c in r.rejected)

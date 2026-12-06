@@ -126,6 +126,12 @@ def test_weights_bytes_requires_num_parameters():
         weights_bytes(cfg, bits=16)
 
 
+def test_weights_bytes_rejects_zero_bits():
+    cfg = _cfg(num_parameters=1_000_000)
+    with pytest.raises(ValueError, match="invalid args"):
+        weights_bytes(cfg, bits=0)
+
+
 def test_weights_bytes_bits_scaling():
     cfg = _cfg(num_parameters=1_000_000)
     assert weights_bytes(cfg, bits=16) == 2_000_000
