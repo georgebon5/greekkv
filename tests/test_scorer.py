@@ -118,10 +118,22 @@ def test_zero_eviction_cache_destroys_quality():
 
 
 def test_score_result_zero_tokens_nll_mean_is_nan():
-    r = ScoreResult(nll_sum=0.0, nll_per_token=[], n_tokens=0)
     import math  # noqa: PLC0415
 
+    r = ScoreResult(nll_sum=0.0, nll_per_token=[], n_tokens=0)
     assert math.isnan(r.nll_mean)
+
+
+def test_tokenize_pair_raises_on_zero_token_context():
+    from unittest.mock import MagicMock  # noqa: PLC0415
+
+    from greekkv.eval.scorer import _tokenize_pair  # noqa: PLC0415
+
+    tok = MagicMock()
+    # make encode return a zero-length tensor for the context
+    tok.encode.return_value = torch.zeros(1, 0, dtype=torch.long)
+    with pytest.raises(ValueError, match="context"):
+        _tokenize_pair(tok, "ctx", "cont", torch.device("cpu"))
 
 
 def test_score_against_cache_returns_logits_when_flag_set():

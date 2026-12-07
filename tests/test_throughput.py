@@ -24,7 +24,7 @@ from greekkv.systems.throughput import (
     SweepCell,
     run_sweep,
 )
-from greekkv.systems.throughput_backends import MockBackend
+from greekkv.systems.throughput_backends import MockBackend, VLLMBackend
 
 
 class _FixedBackend:
@@ -174,6 +174,27 @@ def test_mock_backend_source_tag_is_estimated(tmp_path):
     mb = MockBackend(model="Qwen/x", profile_jsonl=prof)
     r = mb.serve(Request(prompt_tokens=256, decode_tokens=64, request_id=0), "fp16", 1)
     assert r.source == "estimated"
+
+
+def test_mock_backend_missing_jsonl_raises_file_not_found(tmp_path):
+    with pytest.raises(FileNotFoundError, match="MockBackend"):
+        MockBackend(model="Qwen/x", profile_jsonl=tmp_path / "nonexistent.jsonl")
+
+
+def test_mock_backend_tag_returns_estimated(tmp_path):
+    prof = _write_tmp_profile(tmp_path)
+    mb = MockBackend(model="Qwen/x", profile_jsonl=prof)
+    assert mb.tag() == "estimated"
+
+
+def test_vllm_backend_raises_without_vllm():
+    try:
+        import vllm  # noqa: F401
+
+        pytest.skip("vllm is installed — cannot test missing-dep path")
+    except ImportError:
+        with pytest.raises((ModuleNotFoundError, NotImplementedError)):
+            VLLMBackend(model="some/model")
 
 
 # ---------------------------------------------------------------------------

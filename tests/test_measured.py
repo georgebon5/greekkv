@@ -99,6 +99,20 @@ def test_default_paths_exist_or_are_tolerated():
     assert not DEFAULT_PROFILE_JSONL.is_absolute()
 
 
+def test_measurement_has_any_true_when_any_field_set():
+    from greekkv.memory.measured import Measurement  # noqa: PLC0415
+
+    m = Measurement(model="M", scheme="fp16", n_ctx=256, perplexity=4.0)
+    assert m.has_any() is True
+
+
+def test_measurement_has_any_false_when_no_quality_fields():
+    from greekkv.memory.measured import Measurement  # noqa: PLC0415
+
+    m = Measurement(model="M", scheme="fp16", n_ctx=256)
+    assert m.has_any() is False
+
+
 def test_load_measurements_skips_ppl_rows_without_n_ctx(tmp_path):
     # Rows missing "n_ctx" in metrics must be silently skipped (no key error).
     ppl = tmp_path / "ppl.jsonl"
