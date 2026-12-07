@@ -13,6 +13,28 @@ Tracking M4 Kaggle T4 re-run (Krikri / Meltemi quality cells),
 `triton_fused` kernel timings, and the follow-ups listed in
 [`README.md`](README.md) **Roadmap after v0.1.4**.
 
+## [0.1.8] — 2026-12-07
+
+### Added
+- **Coverage ceiling reached: 96%** (T68): 18 new targeted tests across
+  six test files, bringing total Python test count to **454**. Coverage
+  ceiling is now hardware-locked — remaining 72 misses require CUDA /
+  Triton / bitsandbytes or mock-unsafe ImportError fallbacks.
+  **34 source files are now at 100% branch coverage**.
+- Mock-based hub loading tests for `tokenization/corpora.py`
+  (`_load_flores_from_hub`, misalignment RuntimeError, `_load_el_wikipedia_from_hub`
+  early-exit `break`) — no network required.
+- `hf_quantized.py` happy-path tests via `sys.modules` patching: `quanto`
+  and `hqq` happy paths (lines 41, 47, 51–54), `residual=0 → None` mapping,
+  unknown-backend ValueError.
+- `eval/perplexity.py` end-to-end tests using tiny-random-MistralForCausalLM:
+  `collect_fp16_logits`, `_score_chunks` (with/without fidelity), and
+  `run_perplexity_cell` (JSONL write, fidelity averaging, empty-chunks error).
+- `if __name__ == "__main__"` guards for both CLIs via `runpy.run_path`.
+- `build_cache` defence-in-depth ValueError via mock spec bypass.
+- `VLLMBackend` `NotImplementedError` path when vllm is mock-importable.
+- CUDA `manual_seed_all` branch in `utils/seeding.py` via `monkeypatch`.
+
 ## [0.1.7] — 2026-12-04
 
 ### Added
@@ -309,7 +331,8 @@ frozen `SOURCE_DATE_EPOCH` and fails if `docs/RESULTS.md` or
 `planner/public/data.json` diverge. Verified green in a fresh venv as
 of this tag.
 
-[Unreleased]: https://github.com/georgebon5/greekkv/compare/v0.1.7...HEAD
+[Unreleased]: https://github.com/georgebon5/greekkv/compare/v0.1.8...HEAD
+[0.1.8]: https://github.com/georgebon5/greekkv/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/georgebon5/greekkv/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/georgebon5/greekkv/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/georgebon5/greekkv/compare/v0.1.4...v0.1.5
