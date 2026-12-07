@@ -75,3 +75,35 @@ def test_wiki_rejects_nonpositive_n():
 def test_wiki_raises_when_pool_too_small():
     with pytest.raises(RuntimeError):
         load_el_wikipedia_sample(100, local_path=WIKI)  # fixture has 12
+
+
+# ---------------------------------------------------------------------------
+# _column helper (pure function — no HF hub needed)
+# ---------------------------------------------------------------------------
+
+
+def test_column_returns_list_for_first_matching_candidate():
+    from greekkv.tokenization.corpora import _column  # noqa: PLC0415
+
+    class _FakeDS:
+        column_names = ["sentence", "lang"]
+        sentence = ["α", "β", "γ"]
+
+        def __getitem__(self, key):
+            return getattr(self, key)
+
+    result = _column(_FakeDS(), ("text", "sentence"))
+    assert result == ["α", "β", "γ"]
+
+
+def test_column_raises_key_error_when_no_candidate_matches():
+    from greekkv.tokenization.corpora import _column  # noqa: PLC0415
+
+    class _FakeDS:
+        column_names = ["other"]
+
+        def __getitem__(self, key):
+            return []
+
+    with pytest.raises(KeyError, match="None of"):
+        _column(_FakeDS(), ("text", "sentence"))
