@@ -45,3 +45,12 @@ def test_seed_all_makes_transformers_deterministic():
     b = random.random()
     assert a == b
     assert hasattr(transformers, "set_seed")
+
+
+def test_seed_all_seeds_cuda_when_available(monkeypatch):
+    seeded = []
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(torch.cuda, "manual_seed_all", lambda s: seeded.append(s))
+    seed_all(77)
+    # seed_all calls manual_seed_all; transformers.set_seed may also call it.
+    assert 77 in seeded

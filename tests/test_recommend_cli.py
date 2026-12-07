@@ -8,6 +8,8 @@ function is covered separately in ``test_recommend.py``.
 from __future__ import annotations
 
 import json
+import runpy
+import sys
 from pathlib import Path
 
 import pytest
@@ -232,3 +234,13 @@ def test_no_feasible_config_prints_message(capsys):
     recommend_cli.main(["--users", "1000000000", "--n-ctx", "1024"])
     out = capsys.readouterr().out
     assert "No feasible" in out
+
+
+def test_recommend_cli_main_guard_executes(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["greekkv-recommend", "--users", "10", "--n-ctx", "1024"])
+    with pytest.raises(SystemExit) as exc_info:
+        runpy.run_path(
+            str(Path(__file__).parent.parent / "src/greekkv/cli/recommend_cli.py"),
+            run_name="__main__",
+        )
+    assert exc_info.value.code == 0

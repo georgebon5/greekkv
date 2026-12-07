@@ -9,6 +9,7 @@ smoke test so we also know the console-script entry point is wired.
 from __future__ import annotations
 
 import json
+import runpy
 import subprocess
 import sys
 from pathlib import Path
@@ -451,3 +452,26 @@ def test_format_cost_infinity_renders_as_symbol():
     from greekkv.cli.capacity_cli import _format_cost  # noqa: PLC0415
 
     assert _format_cost(float("inf")) == "∞"
+
+
+def test_capacity_cli_main_guard_executes(monkeypatch):
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "greekkv-capacity",
+            "--model",
+            "Qwen/Qwen2.5-0.5B",
+            "--vram-gb",
+            "16",
+            "--n-ctx",
+            "1024",
+            "--estimate",
+        ],
+    )
+    with pytest.raises(SystemExit) as exc_info:
+        runpy.run_path(
+            str(Path(__file__).parent.parent / "src/greekkv/cli/capacity_cli.py"),
+            run_name="__main__",
+        )
+    assert exc_info.value.code == 0

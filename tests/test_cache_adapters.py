@@ -11,6 +11,8 @@ Three layers:
 from __future__ import annotations
 
 import importlib
+import sys
+from unittest.mock import MagicMock, patch
 
 import pytest
 import torch
@@ -189,3 +191,68 @@ def test_int4_kivi_dispatch_runs_and_changes_logits():
         out_kivi = model(tokens, past_key_values=build_cache(spec), use_cache=True)
     assert out_kivi.logits.shape == out_vanilla.logits.shape
     assert not torch.equal(out_kivi.logits, out_vanilla.logits)
+
+
+# ---------------------------------------------------------------------------
+# build_hf_quantized — unknown backend + optional-dep happy paths
+# ---------------------------------------------------------------------------
+
+
+def test_build_hf_quantized_unknown_backend_raises_value_error():
+    from greekkv.quant.adapters.hf_quantized import build_hf_quantized  # noqa: PLC0415
+
+    spec = MagicMock(residual=2, bits=8, group_size=64)
+    with pytest.raises(ValueError, match="unknown HF QuantizedCache backend"):
+        build_hf_quantized("unknown_backend", MagicMock(), spec)
+
+
+def test_build_hf_quantized_quanto_happy_path():
+    from greekkv.quant.adapters.hf_quantized import build_hf_quantized  # noqa: PLC0415
+
+    mock_qcache = MagicMock()
+    spec = MagicMock(residual=4, bits=8, group_size=64)
+
+    with (
+        patch.dict(sys.modules, {"optimum": MagicMock(), "optimum.quanto": MagicMock()}),
+        patch("transformers.cache_utils.QuantizedCache", mock_qcache),
+    ):
+        build_hf_quantized("quanto", MagicMock(), spec)
+
+    mock_qcache.assert_called_once()
+    assert mock_qcache.call_args[1]["backend"] == "quanto"
+
+
+def test_build_hf_quantized_hqq_zero_residual_maps_to_none():
+    from greekkv.quant.adapters.hf_quantized import build_hf_quantized  # noqa: PLC0415
+
+    mock_qcache = MagicMock()
+    spec = MagicMock(residual=0, bits=4, group_size=32)
+
+    with (
+        patch.dict(sys.modules, {"hqq": MagicMock()}),
+        patch("transformers.cache_utils.QuantizedCache", mock_qcache),
+    ):
+        build_hf_quantized("hqq", MagicMock(), spec)
+
+    assert mock_qcache.call_args[1]["backend"] == "HQQ"
+    assert mock_qcache.call_args[1]["residual_length"] is None
+
+
+def test_build_cache_defence_in_depth_raises_on_bypassed_scheme():
+    # CacheSpec.__post_init__ blocks invalid schemes, but build_cache has an
+    # explicit fallback guard. Test it by passing a mock spec directly.
+    from greekkv.quant.adapters.base import build_cache  # noqa: PLC0415
+
+    spec = MagicMock()
+    spec.scheme = "__no_such_scheme__"
+    with pytest.raises(ValueError, match="unknown cache scheme"):
+        build_cache(spec)
+
+
+def test_vllm_backend_raises_not_implemented_when_vllm_importable():
+    # Simulate vllm being installed so the ImportError branch is not taken and
+    # we reach the NotImplementedError scaffold (line 124).
+    from greekkv.systems.throughput_backends import VLLMBackend  # noqa: PLC0415
+
+    with patch.dict(sys.modules, {"vllm": MagicMock()}), pytest.raises(NotImplementedError):
+        VLLMBackend(model="some/model")

@@ -1,4 +1,5 @@
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
@@ -107,3 +108,67 @@ def test_column_raises_key_error_when_no_candidate_matches():
 
     with pytest.raises(KeyError, match="None of"):
         _column(_FakeDS(), ("text", "sentence"))
+
+
+# ---------------------------------------------------------------------------
+# Hub-loading paths — mocked to avoid network calls
+# ---------------------------------------------------------------------------
+
+
+def test_load_flores_from_hub_with_mocked_datasets(tmp_path):
+    class _FakeDS:
+        column_names = ["sentence"]
+
+        def __getitem__(self, key):
+            return ["text α 1", "text β 2", "text γ 3"]
+
+    with patch("datasets.load_dataset", return_value=_FakeDS()):
+        pairs = load_flores_pair(cache_dir=str(tmp_path))
+
+    assert len(pairs) == 3
+    assert all(isinstance(p, ParallelPair) for p in pairs)
+    assert pairs[0].src == "text α 1"
+
+
+def test_load_flores_from_hub_misaligned_raises(tmp_path):
+    _calls = [0]
+
+    class _SrcDS:
+        column_names = ["sentence"]
+
+        def __getitem__(self, k):
+            return ["a", "b", "c"]
+
+    class _TgtDS:
+        column_names = ["sentence"]
+
+        def __getitem__(self, k):
+            return ["x", "y"]
+
+    def _side(*a, **kw):
+        _calls[0] += 1
+        return _SrcDS() if _calls[0] == 1 else _TgtDS()
+
+    with (
+        patch("datasets.load_dataset", side_effect=_side),
+        pytest.raises(RuntimeError, match="misaligned"),
+    ):
+        load_flores_pair(cache_dir=str(tmp_path))
+
+
+def test_load_el_wikipedia_from_hub_with_mocked_datasets(tmp_path):
+    fake_rows = [{"text": f"article {i}"} for i in range(50)]
+    with patch("datasets.load_dataset", return_value=fake_rows):
+        texts = load_el_wikipedia_sample(5, seed=42, cache_dir=str(tmp_path))
+
+    assert len(texts) == 5
+    assert all(isinstance(t, str) for t in texts)
+
+
+def test_load_el_wikipedia_from_hub_breaks_when_pool_exceeded(tmp_path):
+    # 110 rows > n_pool=100 (max(1*10, 100)) — exercises the early-exit `break`
+    fake_rows = [{"text": f"article {i}"} for i in range(110)]
+    with patch("datasets.load_dataset", return_value=fake_rows):
+        texts = load_el_wikipedia_sample(1, seed=0, cache_dir=str(tmp_path))
+
+    assert len(texts) == 1
