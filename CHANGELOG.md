@@ -13,6 +13,41 @@ Tracking M4 Kaggle T4 re-run (Krikri / Meltemi quality cells),
 `triton_fused` kernel timings, and the follow-ups listed in
 [`README.md`](README.md) **Roadmap after v0.1.4**.
 
+## [0.1.7] — 2026-12-04
+
+### Added
+- **Coverage push 88% → 91%** (T62–T67): 50 new targeted tests across
+  six sessions, bringing total Python test count to **436** (1 skipped
+  for CUDA hardware). Modules now at 100%: `eval/fidelity.py`,
+  `eval/multiple_choice.py`, `hf_config_loader.py`, `memory/capacity.py`,
+  `memory/kv.py`, `quant/kivi_cache.py`, `quant/primitives.py`,
+  `recommend.py`, `systems/throughput_backends.py`,
+  `tokenization/fertility.py`, `utils/config.py`, `utils/results.py`.
+- **T62** — 18 tests for `spec_hash` / `chunks_from_ids` in
+  `greekkv.eval.perplexity`; 3 tests for numpy / torch determinism in
+  `utils/seeding.py`.
+- **T63** — 8 asymmetric-quantization tests (symmetric=False) for
+  `_fake_quant_per_channel` and `_fake_quant_per_token`; `kivi_cache.py`
+  reaches 100%.
+- **T64** — 9 loader tests: CUDA/MPS `resolve_device("auto")` via
+  monkeypatch, `_build_from_pretrained_kwargs` kwarg paths,
+  `_ensure_num_parameters` pass-through and missing-vocab error;
+  `loader.py` goes 87% → 96%.
+- **T65** — 29 gap-closing tests across 8 files:
+  `ScoreResult(n_tokens=0).nll_mean` returns NaN; git-sha unknown on
+  FileNotFoundError / CalledProcessError; model-registry `None` skip;
+  `not_enough_vram` rejection; `weights_bytes` zero-bits guard;
+  `QuantizedTensor.bits` property; `unpack_int4` dtype guard;
+  `_format_cost(inf)`; `--max-decode-ms` summary line;
+  no-feasible-config message.
+- **T66** — 8 single-line gap closures: `_score_against_cache` with
+  `return_logits=True`; `_tokenize_pair` zero-token-context error;
+  `Measurement.has_any()` True/False; `MockBackend` missing-JSONL and
+  `.tag()` path; `VLLMBackend` import guard.
+- **T67** — 4 tests: `greekkv.__init__` version-fallback to `"unknown"`
+  via `importlib.reload`; `_column` happy path and KeyError path in
+  `tokenization/corpora.py`.
+
 ## [0.1.6] — 2026-12-03
 
 ### Added
@@ -274,7 +309,8 @@ frozen `SOURCE_DATE_EPOCH` and fails if `docs/RESULTS.md` or
 `planner/public/data.json` diverge. Verified green in a fresh venv as
 of this tag.
 
-[Unreleased]: https://github.com/georgebon5/greekkv/compare/v0.1.6...HEAD
+[Unreleased]: https://github.com/georgebon5/greekkv/compare/v0.1.7...HEAD
+[0.1.7]: https://github.com/georgebon5/greekkv/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/georgebon5/greekkv/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/georgebon5/greekkv/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/georgebon5/greekkv/compare/v0.1.3...v0.1.4
