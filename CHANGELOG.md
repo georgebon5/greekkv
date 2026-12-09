@@ -13,6 +13,30 @@ Tracking M4 Kaggle T4 re-run (Krikri / Meltemi quality cells),
 `triton_fused` kernel timings, and the follow-ups listed in
 [`README.md`](README.md) **Roadmap after v0.1.4**.
 
+## [0.1.9] — 2026-12-09
+
+### Added
+- **`greekkv.stats.bootstrap`** (T69): non-parametric bootstrap CI module.
+  - `bootstrap_ci(values, statistic)` — generic percentile CI for any
+    scalar statistic.
+  - `ppl_ci(nll_tokens)` — 95% CI for perplexity using a vectorised
+    NumPy path (1–2 ms for 6k tokens, 1000 resamples) with pure-Python
+    fallback.
+  - `mean_ci(values)` — CI for the arithmetic mean (e.g. per-chunk
+    top-1 agreement).
+  - All functions return a frozen `BootstrapCI` dataclass with
+    `half_width` property and `__str__` with the CI level labelled.
+  - 17 tests pinning correctness, seed stability, edge cases, and
+    statistical validity.
+- **`run_perplexity_cell`** now computes and stores bootstrap CI bounds
+  (`ppl_ci_lower`, `ppl_ci_upper`, `top1_ci_lower`, `top1_ci_upper`)
+  in every JSONL row. Existing committed rows are unaffected; future
+  measurements will carry CI automatically.
+- **`Measurement`** loads CI fields when present; `ppl_str()` and
+  `top1_str()` return formatted strings with CI range.
+- **`greekkv-capacity`** CLI renders perplexity as `3.89 [3.75, 4.03]`
+  when CI bounds are available in the measurement JSONL.
+
 ## [0.1.8] — 2026-12-07
 
 ### Added
@@ -331,7 +355,8 @@ frozen `SOURCE_DATE_EPOCH` and fails if `docs/RESULTS.md` or
 `planner/public/data.json` diverge. Verified green in a fresh venv as
 of this tag.
 
-[Unreleased]: https://github.com/georgebon5/greekkv/compare/v0.1.8...HEAD
+[Unreleased]: https://github.com/georgebon5/greekkv/compare/v0.1.9...HEAD
+[0.1.9]: https://github.com/georgebon5/greekkv/compare/v0.1.8...v0.1.9
 [0.1.8]: https://github.com/georgebon5/greekkv/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/georgebon5/greekkv/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/georgebon5/greekkv/compare/v0.1.5...v0.1.6
