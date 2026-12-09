@@ -20,6 +20,7 @@ from transformers.cache_utils import DynamicCache
 from greekkv.eval.fidelity import compute_fidelity
 from greekkv.eval.scorer import _score_against_cache
 from greekkv.quant import CacheSpec, build_cache
+from greekkv.stats.bootstrap import mean_ci, ppl_ci
 from greekkv.utils import ResultRecord, append_result, git_sha
 
 DEFAULT_SCHEMES: list[CacheSpec] = [
@@ -156,8 +157,22 @@ def run_perplexity_cell(
             for k in ("kl_mean", "kl_p95", "top1_agree", "top5_agree")
         }
         metrics.update(avg)
+        # Bootstrap CI on top1 agreement (one value per chunk — enough for CI).
+        if len(fidelities) >= 2:
+            top1_values = [f["top1_agree"] for f in fidelities]
+            top1_ci = mean_ci(top1_values, n_resamples=1000, seed=0)
+            metrics["top1_ci_lower"] = top1_ci.lower
+            metrics["top1_ci_upper"] = top1_ci.upper
     elif fp16_logits_by_chunk is None and cache_spec.scheme == "fp16":
         metrics.update(kl_mean=0.0, kl_p95=0.0, top1_agree=1.0, top5_agree=1.0)
+        metrics["top1_ci_lower"] = 1.0
+        metrics["top1_ci_upper"] = 1.0
+
+    # Bootstrap CI on perplexity from per-token NLLs.
+    if len(all_nll) >= 2:
+        ppl_ci_result = ppl_ci(all_nll, n_resamples=1000, seed=0)
+        metrics["ppl_ci_lower"] = ppl_ci_result.lower
+        metrics["ppl_ci_upper"] = ppl_ci_result.upper
 
     record = ResultRecord(
         experiment="perplexity",

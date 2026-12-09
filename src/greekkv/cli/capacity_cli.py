@@ -108,8 +108,11 @@ def _format_bytes(n: int) -> str:
     return f"{x:,.1f} {units[i]}"
 
 
-def _format_row(r: CapacityResult, cost_usd: float | None) -> list[str]:
-    ppl = "—" if r.measured_ppl is None else f"{r.measured_ppl:.2f}"
+def _format_row(r: CapacityResult, cost_usd: float | None, measurement=None) -> list[str]:
+    if measurement is not None and measurement.ppl_ci_lower is not None:
+        ppl = measurement.ppl_str()
+    else:
+        ppl = "—" if r.measured_ppl is None else f"{r.measured_ppl:.2f}"
     ms = "—" if r.measured_decode_ms is None else f"{r.measured_decode_ms:.2f}"
     cost = _format_cost(cost_usd)
     return [
@@ -185,8 +188,10 @@ def _run_grid(
     overhead_bytes: int,
     mode: SourceMode,
     measured_index: dict,
-) -> list[CapacityResult]:
+) -> tuple[list[CapacityResult], list]:
+    """Return ``(capacity_results, measurements)`` — one entry per scheme."""
     results: list[CapacityResult] = []
+    measurements: list = []
     for scheme in ALL_SCHEMES:
         measurement = pick(measured_index, model, scheme, n_ctx)
         want_measured = mode in ("measured", "all") and measurement is not None
@@ -201,7 +206,8 @@ def _run_grid(
             measured_decode_ms=(measurement.decode_ms_per_token if want_measured else None),
         )
         results.append(capacity(inp))
-    return results
+        measurements.append(measurement if want_measured else None)
+    return results, measurements
 
 
 def _parse_args(argv: list[str] | None) -> argparse.Namespace:
@@ -319,7 +325,9 @@ def main(argv: list[str] | None = None) -> int:
 
     vram_bytes = int(round(vram_gb * (1024**3)))
     overhead_bytes = int(round(args.overhead_mb * 1024 * 1024))
-    results = _run_grid(cfg, args.model, vram_bytes, args.n_ctx, overhead_bytes, mode, index)
+    results, measurements = _run_grid(
+        cfg, args.model, vram_bytes, args.n_ctx, overhead_bytes, mode, index
+    )
 
     costs: list[float | None] = []
     for r in results:
@@ -363,7 +371,7 @@ def main(argv: list[str] | None = None) -> int:
         "$/user/mo",
         "source",
     ]
-    rows = [_format_row(r, c) for r, c in zip(results, costs, strict=True)]
+    rows = [_format_row(r, c, m) for r, c, m in zip(results, costs, measurements, strict=True)]
     gpu_line = ""
     if gpu_price is not None:
         gpu_line = (

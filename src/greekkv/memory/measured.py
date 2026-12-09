@@ -34,6 +34,10 @@ class Measurement:
 
     Fields hold ``None`` when the corresponding artefact lacked the
     row; this keeps the CLI honest about partial coverage.
+
+    CI fields (``ppl_ci_lower``, ``ppl_ci_upper``, ``top1_ci_lower``,
+    ``top1_ci_upper``) are populated only for runs produced by
+    greekkv ≥ 0.1.9 (older JSONL rows lack them).
     """
 
     model: str
@@ -42,6 +46,10 @@ class Measurement:
     perplexity: float | None = None
     decode_ms_per_token: float | None = None
     peak_mem_mb: float | None = None
+    ppl_ci_lower: float | None = None
+    ppl_ci_upper: float | None = None
+    top1_ci_lower: float | None = None
+    top1_ci_upper: float | None = None
 
     def has_any(self) -> bool:
         return (
@@ -49,6 +57,24 @@ class Measurement:
             or self.decode_ms_per_token is not None
             or self.peak_mem_mb is not None
         )
+
+    def ppl_str(self) -> str:
+        """Human-readable perplexity with CI if available."""
+        if self.perplexity is None:
+            return "—"
+        base = f"{self.perplexity:.2f}"
+        if self.ppl_ci_lower is not None and self.ppl_ci_upper is not None:
+            return f"{base} [{self.ppl_ci_lower:.2f}, {self.ppl_ci_upper:.2f}]"
+        return base
+
+    def top1_str(self) -> str:
+        """Human-readable top-1 agreement with CI if available."""
+        m = self.top1_ci_lower  # re-used as sentinel
+        if m is None:
+            return "—"
+        # The top1_agree value itself lives in the perplexity JSONL, not here.
+        # Return CI range only; callers must supply the mean separately.
+        return f"[{self.top1_ci_lower:.2f}, {self.top1_ci_upper:.2f}]"
 
 
 def _iter_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -76,6 +102,8 @@ def load_measurements(
 
     # Collect per-key partials from each file, then zip them together.
     perplexity: dict[tuple[str, str, int], float] = {}
+    ppl_ci: dict[tuple[str, str, int], tuple[float, float]] = {}
+    top1_ci: dict[tuple[str, str, int], tuple[float, float]] = {}
     if ppl_path.exists():
         for r in _iter_jsonl(ppl_path):
             m = r.get("metrics", {})
@@ -85,6 +113,10 @@ def load_measurements(
             key = (r["model"], r["scheme"], int(n_ctx))
             if "perplexity" in m:
                 perplexity[key] = float(m["perplexity"])
+            if "ppl_ci_lower" in m and "ppl_ci_upper" in m:
+                ppl_ci[key] = (float(m["ppl_ci_lower"]), float(m["ppl_ci_upper"]))
+            if "top1_ci_lower" in m and "top1_ci_upper" in m:
+                top1_ci[key] = (float(m["top1_ci_lower"]), float(m["top1_ci_upper"]))
 
     profile: dict[tuple[str, str, int], tuple[float, float]] = {}
     if prof_path.exists():
@@ -106,6 +138,8 @@ def load_measurements(
         model, scheme, n_ctx = key
         prof = profile.get(key)
         decode_ms, peak_mem = prof or (None, None)
+        ppl_lo, ppl_hi = ppl_ci.get(key, (None, None))
+        t1_lo, t1_hi = top1_ci.get(key, (None, None))
         out[key] = Measurement(
             model=model,
             scheme=scheme,
@@ -113,6 +147,10 @@ def load_measurements(
             perplexity=perplexity.get(key),
             decode_ms_per_token=_nan_to_none(decode_ms),
             peak_mem_mb=_nan_to_none(peak_mem),
+            ppl_ci_lower=ppl_lo,
+            ppl_ci_upper=ppl_hi,
+            top1_ci_lower=t1_lo,
+            top1_ci_upper=t1_hi,
         )
     return out
 
