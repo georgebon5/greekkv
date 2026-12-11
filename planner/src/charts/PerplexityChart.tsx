@@ -19,7 +19,7 @@ export interface PerplexityChartProps {
 
 interface Series {
   scheme: string;
-  points: Array<{ n_ctx: number; perplexity: number }>;
+  points: Array<{ n_ctx: number; perplexity: number; ci_lower?: number; ci_upper?: number }>;
 }
 
 const W = 760;
@@ -106,17 +106,30 @@ export function PerplexityChart({ rows, model }: PerplexityChartProps) {
               strokeWidth={2}
             />
             {s.points.map((p) => (
-              <circle
-                key={`${s.scheme}-${p.n_ctx}`}
-                cx={x(p.n_ctx)}
-                cy={y(p.perplexity)}
-                r={3.5}
-                fill={colorFor(s.scheme)}
-              >
-                <title>
-                  {s.scheme} · n_ctx={p.n_ctx} · ppl={p.perplexity.toFixed(2)}
-                </title>
-              </circle>
+              <g key={`${s.scheme}-${p.n_ctx}`}>
+                {p.ci_lower !== undefined && p.ci_upper !== undefined && (
+                  <line
+                    x1={x(p.n_ctx)} x2={x(p.n_ctx)}
+                    y1={y(p.ci_upper)} y2={y(p.ci_lower)}
+                    stroke={colorFor(s.scheme)}
+                    strokeWidth={1.5}
+                    opacity={0.4}
+                  />
+                )}
+                <circle
+                  cx={x(p.n_ctx)}
+                  cy={y(p.perplexity)}
+                  r={3.5}
+                  fill={colorFor(s.scheme)}
+                >
+                  <title>
+                    {s.scheme} · n_ctx={p.n_ctx} · ppl={p.perplexity.toFixed(2)}
+                    {p.ci_lower !== undefined && p.ci_upper !== undefined
+                      ? ` [${p.ci_lower.toFixed(2)}, ${p.ci_upper.toFixed(2)}]`
+                      : ""}
+                  </title>
+                </circle>
+              </g>
             ))}
           </g>
         ))}
@@ -145,7 +158,15 @@ function bucketize(rows: RawRow[], model: string): Series[] {
     const ppl = Number(r.metrics["perplexity"]);
     if (!Number.isFinite(n) || !Number.isFinite(ppl) || ppl <= 0) continue;
     const cur = byScheme.get(r.scheme) ?? { scheme: r.scheme, points: [] };
-    cur.points.push({ n_ctx: n, perplexity: ppl });
+    const ciLo = Number(r.metrics["ppl_ci_lower"]);
+    const ciHi = Number(r.metrics["ppl_ci_upper"]);
+    cur.points.push({
+      n_ctx: n,
+      perplexity: ppl,
+      ...(Number.isFinite(ciLo) && Number.isFinite(ciHi) && ciLo > 0 && ciHi > 0
+        ? { ci_lower: ciLo, ci_upper: ciHi }
+        : {}),
+    });
     byScheme.set(r.scheme, cur);
   }
   for (const s of byScheme.values()) {

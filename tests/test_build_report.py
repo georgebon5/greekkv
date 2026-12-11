@@ -283,3 +283,58 @@ def test_build_planner_data_has_expected_shape(report_mod):
     for row in data["perplexity_rows"]:
         assert set(row.keys()) == {"model", "scheme", "metrics"}
         assert "n_ctx" in row["metrics"] and "perplexity" in row["metrics"]
+
+
+def test_build_planner_data_passes_through_ci_fields(report_mod, tmp_path, monkeypatch):
+    ppl_jsonl = tmp_path / "ppl.jsonl"
+    profile_jsonl = tmp_path / "profile.jsonl"
+    ppl_jsonl.write_text(
+        '{"model":"M/M","scheme":"fp16","metrics":{'
+        '"n_ctx":256,"perplexity":3.89,"nll_mean":1.36,'
+        '"ppl_ci_lower":3.75,"ppl_ci_upper":4.03,'
+        '"top1_ci_lower":0.95,"top1_ci_upper":1.0,'
+        '"kl_mean":0.0,"top1_agree":1.0},"tokens":1920}\n',
+        encoding="utf-8",
+    )
+    profile_jsonl.write_text("", encoding="utf-8")
+    monkeypatch.setattr(
+        report_mod,
+        "RESULT_FILES",
+        {
+            **report_mod.RESULT_FILES,
+            "perplexity": ppl_jsonl,
+            "profile": profile_jsonl,
+            "kernel_bench": tmp_path / "kb.jsonl",
+        },
+    )
+    data = report_mod.build_planner_data()
+    row = next(m for m in data["measurements"] if m["model"] == "M/M")
+    assert abs(row["ppl_ci_lower"] - 3.75) < 1e-6
+    assert abs(row["ppl_ci_upper"] - 4.03) < 1e-6
+    assert abs(row["top1_ci_lower"] - 0.95) < 1e-6
+    assert abs(row["top1_ci_upper"] - 1.0) < 1e-6
+
+
+def test_build_planner_data_omits_ci_fields_when_absent(report_mod, tmp_path, monkeypatch):
+    ppl_jsonl = tmp_path / "ppl.jsonl"
+    profile_jsonl = tmp_path / "profile.jsonl"
+    ppl_jsonl.write_text(
+        '{"model":"M/M","scheme":"fp16","metrics":{'
+        '"n_ctx":256,"perplexity":3.89,"nll_mean":1.36},"tokens":1920}\n',
+        encoding="utf-8",
+    )
+    profile_jsonl.write_text("", encoding="utf-8")
+    monkeypatch.setattr(
+        report_mod,
+        "RESULT_FILES",
+        {
+            **report_mod.RESULT_FILES,
+            "perplexity": ppl_jsonl,
+            "profile": profile_jsonl,
+            "kernel_bench": tmp_path / "kb.jsonl",
+        },
+    )
+    data = report_mod.build_planner_data()
+    row = next(m for m in data["measurements"] if m["model"] == "M/M")
+    assert "ppl_ci_lower" not in row
+    assert "ppl_ci_upper" not in row

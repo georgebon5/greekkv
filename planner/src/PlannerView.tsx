@@ -304,7 +304,7 @@ function ResultsTable({ rows, modelId, nCtx, dataset, monthlyCost }: ResultsTabl
                 <td className="num">{formatInt(r.max_concurrent_users)}</td>
                 <td className="num">{formatBytes(r.kv_bytes_per_user)}</td>
                 <td className="num">{formatBytes(r.weight_bytes)}</td>
-                <td className="num">{formatNumber(m?.perplexity)}</td>
+                <td className="num">{formatPpl(m)}</td>
                 <td className="num">{formatNumber(m?.decode_ms_per_token)}</td>
                 <td className="num">{formatCostCell(monthlyCost, r.max_concurrent_users)}</td>
                 <td>{hasAny ? "measured" : "estimated"}</td>
@@ -315,6 +315,15 @@ function ResultsTable({ rows, modelId, nCtx, dataset, monthlyCost }: ResultsTabl
       </table>
     </section>
   );
+}
+
+function formatPpl(m: Measurement | null | undefined): string {
+  if (!m?.perplexity || !Number.isFinite(m.perplexity)) return "—";
+  const ppl = m.perplexity.toFixed(2);
+  if (m.ppl_ci_lower !== undefined && m.ppl_ci_upper !== undefined) {
+    return `${ppl} [${m.ppl_ci_lower.toFixed(2)}, ${m.ppl_ci_upper.toFixed(2)}]`;
+  }
+  return ppl;
 }
 
 function formatCostCell(monthly: number | null, users: number): string {
