@@ -7,8 +7,12 @@ export interface Measurement {
   scheme: string;
   n_ctx: number;
   perplexity?: number;
+  ppl_ci_lower?: number;
+  ppl_ci_upper?: number;
   kl_mean?: number;
   top1_agree?: number;
+  top1_ci_lower?: number;
+  top1_ci_upper?: number;
   decode_ms_per_token?: number;
   peak_mem_mb?: number;
 }

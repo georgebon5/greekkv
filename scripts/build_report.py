@@ -400,11 +400,15 @@ def build_planner_data() -> dict:
     for r in perplexity_rows:
         m = r["metrics"]
         key = (r["model"], r["scheme"], int(m["n_ctx"]))
-        ppl_index[key] = {
+        entry: dict[str, float] = {
             "perplexity": float(m["perplexity"]),
             "kl_mean": float(m.get("kl_mean", 0.0)),
             "top1_agree": float(m.get("top1_agree", 0.0)),
         }
+        for _ci in ("ppl_ci_lower", "ppl_ci_upper", "top1_ci_lower", "top1_ci_upper"):
+            if _ci in m:
+                entry[_ci] = float(m[_ci])
+        ppl_index[key] = entry
 
     prof_index: dict[tuple[str, str, int], dict[str, float]] = {}
     for r in profile_rows:

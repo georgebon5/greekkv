@@ -14,7 +14,7 @@ import { colorFor, SCHEME_ORDER } from "./palette";
 
 interface PerplexitySeries {
   scheme: string;
-  points: Array<{ n_ctx: number; perplexity: number }>;
+  points: Array<{ n_ctx: number; perplexity: number; ci_lower?: number; ci_upper?: number }>;
 }
 
 function bucketPerplexity(rows: RawRow[], model: string): PerplexitySeries[] {
@@ -25,7 +25,15 @@ function bucketPerplexity(rows: RawRow[], model: string): PerplexitySeries[] {
     const ppl = Number(r.metrics["perplexity"]);
     if (!Number.isFinite(n) || !Number.isFinite(ppl) || ppl <= 0) continue;
     const cur = byScheme.get(r.scheme) ?? { scheme: r.scheme, points: [] };
-    cur.points.push({ n_ctx: n, perplexity: ppl });
+    const ciLo = Number(r.metrics["ppl_ci_lower"]);
+    const ciHi = Number(r.metrics["ppl_ci_upper"]);
+    cur.points.push({
+      n_ctx: n,
+      perplexity: ppl,
+      ...(Number.isFinite(ciLo) && Number.isFinite(ciHi) && ciLo > 0 && ciHi > 0
+        ? { ci_lower: ciLo, ci_upper: ciHi }
+        : {}),
+    });
     byScheme.set(r.scheme, cur);
   }
   for (const s of byScheme.values()) s.points.sort((a, b) => a.n_ctx - b.n_ctx);
@@ -85,5 +93,39 @@ describe("bucketPerplexity", () => {
 
   test("returns empty when no rows match", () => {
     expect(bucketPerplexity(ROWS, "Nobody/Nothing")).toEqual([]);
+  });
+
+  test("passes through CI bounds when ppl_ci_lower/upper are present", () => {
+    const rows: RawRow[] = [
+      {
+        model: MODEL,
+        scheme: "fp16",
+        metrics: { n_ctx: 256, perplexity: 3.89, ppl_ci_lower: 3.75, ppl_ci_upper: 4.03 },
+      },
+    ];
+    const fp16 = bucketPerplexity(rows, MODEL).find((s) => s.scheme === "fp16");
+    expect(fp16?.points[0].ci_lower).toBeCloseTo(3.75);
+    expect(fp16?.points[0].ci_upper).toBeCloseTo(4.03);
+  });
+
+  test("omits CI fields when ppl_ci metrics are absent", () => {
+    const rows: RawRow[] = [
+      { model: MODEL, scheme: "fp16", metrics: { n_ctx: 256, perplexity: 3.89 } },
+    ];
+    const fp16 = bucketPerplexity(rows, MODEL).find((s) => s.scheme === "fp16");
+    expect(fp16?.points[0].ci_lower).toBeUndefined();
+    expect(fp16?.points[0].ci_upper).toBeUndefined();
+  });
+
+  test("omits CI when ppl_ci values are non-positive", () => {
+    const rows: RawRow[] = [
+      {
+        model: MODEL,
+        scheme: "fp16",
+        metrics: { n_ctx: 256, perplexity: 3.89, ppl_ci_lower: -0.1, ppl_ci_upper: 4.03 },
+      },
+    ];
+    const fp16 = bucketPerplexity(rows, MODEL).find((s) => s.scheme === "fp16");
+    expect(fp16?.points[0].ci_lower).toBeUndefined();
   });
 });
